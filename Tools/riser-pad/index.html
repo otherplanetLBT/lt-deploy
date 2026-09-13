@@ -332,14 +332,23 @@
        page-local overrides of shared.css. Keep the three in step. */
     .viewport-credit {
       position: absolute; bottom: 46px; right: 12px;   /* clears the hint row */
-      display: flex; flex-direction: column; gap: 1px;
-      max-width: 45%; text-align: right;
-      font-size: 0.62rem; line-height: 1.45; letter-spacing: 0.03em;
-      color: var(--text-dim); background: rgba(10,12,20,0.7);
-      padding: 5px 12px; border-radius: 12px; pointer-events: none;
+      display: flex; flex-direction: column; gap: 2px;
+      max-width: 52%; text-align: right;
+      font-size: 0.78rem; line-height: 1.35; letter-spacing: 0.03em;
+      color: var(--text); background: rgba(10,12,20,0.88);
+      border: 1px solid var(--border-mid);
+      padding: 9px 16px; border-radius: 12px; pointer-events: none;
       overflow-wrap: anywhere;
     }
     .viewport-credit[hidden] { display: none; }
+    .viewport-credit .credit-eyebrow {
+      font-size: 0.55rem; font-weight: 700; letter-spacing: 0.16em;
+      text-transform: uppercase; color: var(--text-dim); margin-bottom: 3px;
+    }
+    .viewport-credit .credit-name { font-size: 0.85rem; font-weight: 700; color: var(--text); }
+    .viewport-credit .credit-line { font-size: 0.72rem; font-weight: 400; color: var(--text-mid); }
+    .viewport-credit .credit-url  { font-size: 0.64rem; font-weight: 400; color: var(--text-dim); }
+    .viewport-credit .credit-name[hidden] { display: none; }
 
     /* Page load-in cascade — see ltFadeUp in shared.css. Four-step stagger
        buys ~1s of motion while the first preview is generating, hiding the
@@ -360,6 +369,15 @@
       .sidebar-inner { padding: 12px; gap: 14px; }
       .viewport { flex: 1; min-height: 180px; }
       .viewport-hint { display: none; }
+      /* These repeat shared.css's ≤640px credit rules. They have to: this
+         page-local block loads AFTER shared.css at equal specificity, so
+         without them the desktop sizes above win at every width and the
+         media query silently does nothing. Keep all three copies in step. */
+      .viewport-credit { bottom: 12px; max-width: 70%; padding: 8px 12px; }
+      .viewport-credit .credit-eyebrow { font-size: 0.5rem; margin-bottom: 2px; }
+      .viewport-credit .credit-name    { font-size: 0.76rem; }
+      .viewport-credit .credit-line    { font-size: 0.66rem; }
+      .viewport-credit .credit-url     { font-size: 0.6rem; }
       .btn-row { flex-direction: row; }
       .nav-links a { padding: 0 0.5rem; font-size: 0.45rem; }
     }
@@ -536,8 +554,15 @@
       <div class="viewport-status" id="viewport-status"></div>
       <div class="viewport-hint" id="viewport-hint">Drag to orbit · Scroll to zoom · Right-drag to pan</div>
       <!-- Attribution for contributed templates. Populated by renderCredit();
-           hidden for house templates. Text only, deliberately not a link. -->
+           hidden for house templates. Text only, deliberately not a link.
+           Reads top-to-bottom as a sentence -- "this truck was contributed by
+           this person" -- because the pill's job is to show visitors that the
+           project takes outside contributions, not merely to discharge a credit.
+           The eyebrow is the one piece of credit vocabulary that lives in code;
+           the two lines below it stay verbatim from the filename. -->
       <div class="viewport-credit" id="viewport-credit" hidden>
+        <span class="credit-eyebrow">Community template</span>
+        <span class="credit-name" id="credit-name"></span>
         <span class="credit-line" id="credit-line"></span>
         <span class="credit-url"  id="credit-url" hidden></span>
       </div>
@@ -551,7 +576,12 @@
 <script>
 // ── Constants (must match generators/riser_pad.py) ────────────────────────────
 const MIN_WALL    = 0.5;     // mm — min thin-end thickness
-const PAD_HALF_LEN = 39.0;   // mm — half length of pad (cutter math)
+// Master geometry is per-template, NOT a constant: contributed templates run
+// 74-105 mm and are not all symmetric about the cutter pivot, so a fixed
+// half-length under-clamped the sliders for most of the library. The real
+// extent arrives with /api/riser-pad/library. This fallback is used only for
+// the one round trip before that lands, and is deliberately the old 78 mm pad.
+const FALLBACK_GEOM = { x_min: -39.0, x_max: 39.0, height: 45.0 };
 const SLIDER_MIN_MM = 1;
 const SLIDER_MAX_MM = 35;
 const TEXT_MIN_MM   = 0.5;
@@ -575,6 +605,7 @@ const state = {
   heightEff:    5.0,
   angleEff:     0.0,      // magnitude after clamping — always ≥ 0
   flipAngle:    false,    // when true, effective angle is negated before API call
+  geom:         null,     // {x_min, x_max, height} of the selected master, from /library
   unit:         'mm',
   stlBlob:      null,
   stlParams:    null,   // previewKey() the held blob was built at
@@ -624,17 +655,31 @@ function signedAngle() {
 let dragWinner = null;   // 'height' | 'angle' | null
 
 // ── Constraint ranges ─────────────────────────────────────────────────────────
-// thin_end = height - 39*tan(angle) ≥ MIN_WALL  ⇒  symmetric:
-//   height ≥ MIN_WALL + 39*tan(angle)
-//   angle  ≤ atan((height - MIN_WALL) / 39)
+// Mirrors generators/riser_pad.py. The cut plane is z = h + x*tan(a), so the
+// thin end sits at whichever X extreme the tilt pushes DOWN — which end that is
+// depends on the sign, i.e. on the Flip toggle:
+//
+//   thin reach R = -x_min  (unflipped, +a thins -X)   or   x_max (flipped)
+//   thin_end = height - R*tan(|a|) ≥ MIN_WALL
+//     ⇒  height ≥ MIN_WALL + R*tan(|a|)
+//     ⇒  |a|    ≤ atan((height - MIN_WALL) / R)
+//
+// So the legal range is NOT symmetric in the sign on an asymmetric master, and
+// hitting Flip can legitimately change the limit. R ≤ 0 means the master lies
+// entirely on the thick side of the pivot, so the thin-end rule cannot bite.
+function geom() { return state.geom || FALLBACK_GEOM; }
+function thinReach()  { const g = geom(); return state.flipAngle ?  g.x_max : -g.x_min; }
+function thickReach() { const g = geom(); return state.flipAngle ? -g.x_min :  g.x_max; }
+
 function heightRange() {
-  const a   = state.angleStored;
-  const min = Math.max(0, MIN_WALL + PAD_HALF_LEN * tanDeg(a));
+  const a = state.angleStored, R = thinReach();
+  const min = R > 0 ? Math.max(0, MIN_WALL + R * tanDeg(a)) : 0;
   return { min, max: TEXT_MAX_MM };
 }
 function angleRange() {
-  const h   = state.heightStored;
-  const max = h > MIN_WALL ? Math.min(ANGLE_MAX, atanDeg((h - MIN_WALL) / PAD_HALF_LEN)) : 0;
+  const h = state.heightStored, R = thinReach();
+  if (R <= 0)       return { min: ANGLE_MIN, max: ANGLE_MAX };
+  const max = h > MIN_WALL ? Math.min(ANGLE_MAX, atanDeg((h - MIN_WALL) / R)) : 0;
   return { min: ANGLE_MIN, max };
 }
 
@@ -690,9 +735,9 @@ const ANGLE_ERR_DEG  = 15;
 function updateStats() {
   const h     = state.heightEff;
   const a     = state.angleEff;
-  const wedge = PAD_HALF_LEN * tanDeg(a);
-  const thick = h + wedge;
-  const thin  = h - wedge;
+  const t     = tanDeg(a);
+  const thick = h + thickReach() * t;
+  const thin  = h - thinReach()  * t;
   const dpMM  = 1, dpIN = 3;
 
   document.getElementById('stat-thick').textContent  = LT.fmt.formatLen(thick, state.unit, dpMM, dpIN);
@@ -905,14 +950,20 @@ flipBtn.addEventListener('click', () => {
 const libraryMeta = new Map();
 
 const creditBox  = document.getElementById('viewport-credit');
+const creditName = document.getElementById('credit-name');
 const creditLine = document.getElementById('credit-line');
 const creditUrl  = document.getElementById('credit-url');
 
 // Attribution pill, bottom-right of the preview. textContent, not innerHTML:
 // these strings come from a filename, so never build markup out of them.
+// Visibility is still driven by the CREDIT, not the name: a house template has
+// a name too, and the corner must stay empty for those.
 function renderCredit(meta) {
   const credit = (meta && meta.credit) || '';
   const link   = (meta && meta.link)   || '';
+  const name   = (meta && meta.name)   || '';
+  creditName.textContent = name;
+  creditName.hidden      = !name;
   creditLine.textContent = credit;
   creditUrl.textContent  = link;
   creditUrl.hidden       = !link;
@@ -923,7 +974,12 @@ function setStyle(id) {
   const meta      = libraryMeta.get(id);
   state.style     = id;                          // raw stem — what the API resolves
   state.styleName = (meta && meta.name) || id;   // display name — safe for filenames
+  // Geometry is per-master, so the slider limits move with the selection.
+  state.geom = (meta && meta.x_min !== undefined)
+    ? { x_min: meta.x_min, x_max: meta.x_max, height: meta.height }
+    : null;
   renderCredit(meta);
+  recompute();        // re-clamp against the new master before anything is fetched
   invalidateMesh();
   runPreview(true);
 }
@@ -1052,13 +1108,31 @@ document.addEventListener('keydown', (e) => {
 // Simplest correct behaviour on layout change is to close, same as tooltips.
 // Capture phase so a scroll inside .sidebar (which doesn't bubble) is caught.
 window.addEventListener('resize', closeLibrary);
-window.addEventListener('scroll', closeLibrary, true);
+// ...but NOT a scroll of the panel's own list. The panel is position:absolute in
+// page coordinates, so a scroll that moves it relative to the toggle must close
+// it; scrolling the list INSIDE it moves nothing and must not. Once the library
+// outgrew the 340px cap this listener was closing the panel on the very gesture
+// needed to reach the items below the fold.
+window.addEventListener('scroll', (e) => {
+  if (libraryPopout && e.target instanceof Node && libraryPopout.contains(e.target)) return;
+  closeLibrary();
+}, true);
 
-// items: [{id, name, credit, link}] from /api/riser-pad/library.
+// items: [{id, name, credit, link, default, x_min, x_max, height}] from
+// /api/riser-pad/library. The endpoint returns EVERY master, defaults included,
+// because the client needs their geometry to clamp its sliders — but the three
+// defaults already have their own buttons, so they are filtered out of the
+// drawer here rather than server-side.
 function renderLibraryItems(items) {
-  libraryData = items;
   libraryMeta.clear();
   items.forEach(it => libraryMeta.set(it.id, it));
+  libraryData = items.filter(it => !it.default);
+  // The boot style was selected before any geometry existed; adopt it now.
+  const mine = libraryMeta.get(state.style);
+  if (mine && mine.x_min !== undefined) {
+    state.geom = { x_min: mine.x_min, x_max: mine.x_max, height: mine.height };
+    recompute();
+  }
   if (libraryPopout) { buildLibraryItems(libraryPopout); positionLibrary(libraryPopout); }
 }
 

@@ -11,7 +11,9 @@ implicitly by the boolean op — manifold3d guarantees the output is manifold
 no cap tessellation algorithm.
 
 Coordinate convention (must match master STLs):
-    X — pad length, origin at center  (-39 to +39 mm)
+    X — pad length, origin at the cutter pivot. NOT a fixed envelope: the
+        contributed templates run 74-105 mm and are not all symmetric
+        about the pivot. Read the real extent with master_metrics().
     Y — pad width,  origin at center  (-28 to +28 mm)
     Z — height, bottom at Z=0, top at Z=master_height
 
@@ -20,16 +22,18 @@ Cutting plane:
     (0, 0, center_height) and plane_normal = (0, 0, 1). For a wedge, the plane
     is rotated around the Y axis through plane_point by `angle_deg`. After
     rotation, plane_normal = (sin α, 0, cos α). At α > 0 the +X end of the
-    pad gets cut more aggressively (becomes thinner).
+    pad gets cut more aggressively (becomes thinner). Masters are expected to be
+    drawn to match this, not the other way round.
 
 Public surface:
     read_stl(path)                          → list of (v0, v1, v2) tuples
-    get_master_height(path)                 → max Z of master, for validation
-    validate(center_h, angle_deg, master_h) → raises ValueError on failure
+    master_metrics(path)                    → {'height', 'x_min', 'x_max'}
+    validate(center_h, angle_deg, metrics)  → raises ValueError on failure
     slice_master(path, center_h, angle_deg) → manifold3d.Manifold (watertight)
     to_stl_bytes(manifold)                  → bytes (binary STL)
-    min_center_height(angle_deg)            → minimum valid center height
-    thin_end_height(center_h, angle_deg)    → height at -X end of pad
+    min_center_height(angle_deg, metrics)   → minimum valid center height
+    thin_end_height(center_h, ang, metrics) → height at the thin end
+    thick_end_height(center_h, ang, metrics)→ height at the thick end
     filename_for(style, center_h, angle)    → standard download filename
 """
 
@@ -42,7 +46,6 @@ import manifold3d as m3d
 # ── Constants ─────────────────────────────────────────────────────────────────
 MIN_WALL_MM   = 0.5     # minimum thickness at the thin end of a wedge
 MAX_ANGLE_DEG = 20.0
-PAD_HALF_LEN  = 39.0    # half of the 78 mm pad length
 
 # Cutter sizing — must extend well past the master in X/Y so a wedge cut
 # doesn't leave a fringe on the perimeter.
@@ -71,10 +74,28 @@ def read_stl(path):
     return tris
 
 
-def get_master_height(path):
-    """Return the Z-extent of the master STL — used by validation."""
+def master_metrics(path):
+    """Everything validation needs to know about a master's geometry.
+
+    Returns {'height', 'x_min', 'x_max'}. The X extent replaced a hard-coded
+    PAD_HALF_LEN = 39.0: contributed templates run 74-105 mm long, so a fixed
+    half-length under-estimated the thin end by up to 4.9 mm at 20 degrees and
+    let cuts that breach MIN_WALL_MM pass validation.
+
+    x_min and x_max are kept SEPARATELY rather than collapsed to a half-length,
+    because a master is not necessarily symmetric about the cutter's pivot: 15
+    of the current templates reach materially further one way than the other
+    (Valkyrie Mk2-Mk3.5 adjustable is 65.3 mm one side, 39.7 the other). Which
+    end goes thin therefore depends on the SIGN of the angle, and the legal
+    range is direction-dependent.
+
+    Measured in the master's own coordinates, so this is correct whatever frame
+    the file is in — the cutter pivots at x = 0 of that same frame.
+    """
     tris = read_stl(path)
-    return max(v[2] for t in tris for v in t)
+    xs = [v[0] for t in tris for v in t]
+    zs = [v[2] for t in tris for v in t]
+    return {'height': max(zs), 'x_min': min(xs), 'x_max': max(xs)}
 
 
 # ── Manifold construction ────────────────────────────────────────────────────
@@ -127,6 +148,12 @@ def build_cutter(center_height, angle_deg, master_bbox):
     box = m3d.Manifold.cube([xspan, yspan, CUTTER_HEIGHT], center=True)
     box = box.translate([0, 0, CUTTER_HEIGHT / 2])    # bottom face at z=0
     if angle_deg != 0:
+        # This is the ONLY place the wedge sign is applied server-side; the
+        # client's single choke point is signedAngle(). Keep the module
+        # docstring's stated convention in step with it. (Briefly negated in
+        # session 42 to compensate for contributed masters drawn the other way
+        # round; reverted once the operator chose to fix orientation at export
+        # instead, so this file stays the reference the masters are cut to.)
         box = box.rotate([0, angle_deg, 0])           # tilt around Y through origin
     box = box.translate([0, 0, center_height])        # lift to cut height
     return box
@@ -182,36 +209,60 @@ def to_stl_bytes(manifold, header_text=b"Riser Pad - Longboard Technology"):
 
 # ── Validation ───────────────────────────────────────────────────────────────
 
-def min_center_height(angle_deg):
-    """Minimum legal center height for the given wedge angle magnitude."""
-    return MIN_WALL_MM + PAD_HALF_LEN * math.tan(math.radians(abs(angle_deg)))
+def _end_offsets(angle_deg, metrics):
+    """(thin, thick) height offsets from the centre height, in mm.
+
+    The cut plane is z = center_h + x*tan(a) (see the module header). Evaluating
+    it at the master's two X extremes gives both ends directly, so no abs() or
+    sign convention is needed here — whichever end comes out lower IS the thin
+    one. This also stays correct for a master that lies entirely to one side of
+    the pivot, where both ends are on the same side of the centre height.
+    """
+    t  = math.tan(math.radians(angle_deg))
+    lo = metrics['x_min'] * t
+    hi = metrics['x_max'] * t
+    return (min(lo, hi), max(lo, hi))
 
 
-def thin_end_height(center_h, angle_deg):
-    """Height of the thinner end of the pad (sign of angle_deg does not matter)."""
-    return center_h - PAD_HALF_LEN * math.tan(math.radians(abs(angle_deg)))
+def min_center_height(angle_deg, metrics):
+    """Minimum legal center height for this angle on this master."""
+    return MIN_WALL_MM - _end_offsets(angle_deg, metrics)[0]
 
 
-def validate(center_h, angle_deg, master_height):
+def thin_end_height(center_h, angle_deg, metrics):
+    """Height of the thinner end of the pad."""
+    return center_h + _end_offsets(angle_deg, metrics)[0]
+
+
+def thick_end_height(center_h, angle_deg, metrics):
+    """Height of the thicker end of the pad."""
+    return center_h + _end_offsets(angle_deg, metrics)[1]
+
+
+def validate(center_h, angle_deg, metrics):
     """Raises ValueError on first failing constraint.
-    angle_deg may be negative (flip direction) — constraints use the magnitude.
+
+    angle_deg may be negative (flip direction). Constraints are NOT symmetric in
+    the sign any more: on an asymmetric master the legal range differs between
+    the two directions, because a different end goes thin.
     """
     if center_h <= 0:
         raise ValueError("Center height must be greater than zero.")
     abs_angle = abs(angle_deg)
     if abs_angle > MAX_ANGLE_DEG:
         raise ValueError(f"Wedge angle must be between -{MAX_ANGLE_DEG}° and {MAX_ANGLE_DEG}°.")
-    thin = thin_end_height(center_h, angle_deg)
+    master_height = metrics['height']
+    thin = thin_end_height(center_h, angle_deg, metrics)
     # 1e-3 mm (one micron) slack absorbs FP noise from the JS round-trip
     # (.toFixed(3)) at exact constraint boundaries — the UI can present a value
     # as "right at the limit" while the literal float lands ~1e-15 below.
     if thin < MIN_WALL_MM - 1e-3:
         raise ValueError(
             f"Thin end would be {thin:.2f} mm — below {MIN_WALL_MM} mm minimum. "
-            f"Minimum center height for {abs_angle:.1f}° is "
-            f"{min_center_height(abs_angle):.2f} mm."
+            f"Minimum center height for {angle_deg:.1f}° is "
+            f"{min_center_height(angle_deg, metrics):.2f} mm."
         )
-    thick = center_h + PAD_HALF_LEN * math.tan(math.radians(abs_angle))
+    thick = thick_end_height(center_h, angle_deg, metrics)
     if thick > master_height:
         raise ValueError(
             f"Thick end ({thick:.2f} mm) exceeds master STL height "

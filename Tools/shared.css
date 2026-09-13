@@ -549,18 +549,26 @@ canvas.starfield-nav {
      same line collides with it on narrower viewports (and on wide ones once the
      credit line is long). Stacking is width-independent. */
   position: absolute; bottom: 46px; right: 12px;
-  display: flex; flex-direction: column; gap: 1px;
-  max-width: 45%; text-align: right;
-  font-size: 0.6rem; letter-spacing: 0.05em; line-height: 1.45;
-  color: var(--text-dim);
-  background: rgba(7, 9, 26, 0.75);
-  padding: 5px 12px; border-radius: 12px;
+  display: flex; flex-direction: column; gap: 2px;
+  max-width: 52%; text-align: right;
+  font-size: 0.78rem; letter-spacing: 0.03em; line-height: 1.35;
+  color: var(--text);
+  background: rgba(7, 9, 26, 0.88);
+  padding: 9px 16px; border-radius: 12px;
+  border: 1px solid var(--border-mid);
   pointer-events: none;
   border: 1px solid var(--border-mid);
   overflow-wrap: anywhere;
 }
 .viewport-credit[hidden] { display: none; }
-.viewport-credit .credit-url { opacity: 0.75; }
+.viewport-credit .credit-eyebrow {
+  font-size: 0.55rem; font-weight: 700; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--text-dim); margin-bottom: 3px;
+}
+.viewport-credit .credit-name { font-size: 0.85rem; font-weight: 700; color: var(--text); }
+.viewport-credit .credit-name[hidden] { display: none; }
+.viewport-credit .credit-line { font-size: 0.72rem; font-weight: 400; color: var(--text-mid); }
+.viewport-credit .credit-url  { font-size: 0.64rem; font-weight: 400; color: var(--text-dim); opacity: 1; }
 .loading-overlay {
   position: absolute; inset: 0; z-index: 5;
   display: flex; flex-direction: column;
@@ -704,5 +712,9 @@ canvas.starfield-nav {
   /* Credit stays on mobile where the orbit hint does not: attribution
      outranks a control reminder. Smaller, since the viewport shrinks — and back
      down to the corner, since there is no hint row left to clear. */
-  .viewport-credit { bottom: 12px; font-size: 0.55rem; max-width: 60%; padding: 4px 9px; }
+  .viewport-credit { bottom: 12px; max-width: 70%; padding: 8px 12px; }
+  .viewport-credit .credit-eyebrow { font-size: 0.5rem; margin-bottom: 2px; }
+  .viewport-credit .credit-name    { font-size: 0.76rem; }
+  .viewport-credit .credit-line    { font-size: 0.66rem; }
+  .viewport-credit .credit-url     { font-size: 0.6rem; }
 }
