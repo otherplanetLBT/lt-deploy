@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apply — AT Mini Test Fleet</title>
+<meta name="description" content="Apply to the AT Mini test fleet. A few minutes. 18+. Nothing is charged now.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>
+(function(){
+  var n;
+  try { n = sessionStorage.getItem('faviconVariant'); } catch (e) {}
+  if (!n) {
+    n = String(Math.floor(Math.random() * 4) + 1);
+    try { sessionStorage.setItem('faviconVariant', n); } catch (e) {}
+  }
+  n = parseInt(n, 10) || 1;
+  if (n === 1) return;
+  var svg = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
+  var ico = document.querySelector('link[rel="icon"][sizes="any"]');
+  if (svg) svg.href = '/favicon-' + n + '.svg';
+  if (ico) ico.href = '/favicon-' + n + '.ico';
+})();
+</script>
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+
+<!-- Apply page. Content: Program/LANDING.md § /apply page content.
+     F1 as a plain Tally embed (no Tally script), with the portal token as a
+     hidden field; on Tally's submit event the browser goes to the portal
+     (D-021, a trial). The token is 24 random hex characters made here. -->
+
+<div class="nav-accent-bar"></div>
+<nav class="site-nav">
+  <canvas class="starfield-nav" aria-hidden="true"></canvas>
+  <a class="nav-logo" href="https://longboardtechnology.com">Longboard<span>Technology</span></a>
+  <ul class="nav-links">
+    <li><a href="https://tools.longboardtechnology.com/">Tools</a></li>
+    <li><a class="active" href="/">Test Fleet</a></li>
+  </ul>
+</nav>
+
+<canvas class="starfield" id="stars" aria-hidden="true"></canvas>
+
+<main class="page">
+  <span class="badge fade-1">AT Mini · Test Fleet</span>
+  <h1 class="headline fade-2">Apply to the AT Mini test fleet</h1>
+  <p class="sub fade-3">A few minutes. 18+. Nothing is charged now.</p>
+
+  <div class="form-frame fade-4">
+    <iframe id="f1" title="AT Mini test fleet application"></iframe>
+  </div>
+  <p class="form-fallback fade-5">Form not loading? <a id="f1-direct" href="https://tally.so/r/Z9dW9z" target="_blank" rel="noopener">Open it in a new tab</a>.</p>
+
+  <!-- "Read the terms first?" link: only once TERMS.md is back from the attorney (LANDING.md). -->
+
+  <footer class="footer">&copy; 2026 Longboard Technology</footer>
+</main>
+
+<script src="/site.js"></script>
+<script>
+(function () {
+  'use strict';
+  // F1 (Tally). TOKEN_FIELD is F1's hidden-field name for the portal token:
+  // "tok" after tranche 6's rename (was "tv", which F2 uses for the terms version).
+  var F1_URL      = 'https://tally.so/r/Z9dW9z';
+  var TOKEN_FIELD = 'tok';
+  var PORTAL      = '/portal/';
+
+  function makeToken() {
+    var b = new Uint8Array(12);
+    (window.crypto || window.msCrypto).getRandomValues(b);
+    return Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  }
+  var token = makeToken();   // 24 hex characters
+
+  var direct = new URL(F1_URL);
+  direct.searchParams.set(TOKEN_FIELD, token);
+  document.getElementById('f1-direct').href = direct.toString();
+
+  var src = new URL(TF.embedUrl(F1_URL));
+  src.searchParams.set(TOKEN_FIELD, token);
+  var frame = document.getElementById('f1');
+  frame.src = src.toString();
+
+  var gone = false;
+  TF.onTally(function (ev, payload) {
+    if (ev === 'Tally.FormHeightChanged' && payload.height > 0) {
+      frame.style.height = payload.height + 'px';
+    } else if (ev === 'Tally.FormSubmitted' && !gone) {
+      gone = true;
+      window.location.href = PORTAL + '?t=' + token + '&new=1';
+    }
+  });
+})();
+</script>
+</body>
+</html>

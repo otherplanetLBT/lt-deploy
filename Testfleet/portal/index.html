@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Your tester page — AT Mini Test Fleet</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+
+<!-- Tester portal. Content: Program/LANDING.md § The portal on the domain and
+     SIGNUP_DESIGN.md § The tester portal. Data: the Apps Script web app on the
+     Sheet (Program/portal/Code.gs), GET <API>?t=<token>, which returns either
+       {"status":"pending"} · {"status":"invalid"} · the view_() object:
+       {first, id, status (a sentence), tracking:{text,url}|null, setup|null,
+        signed|null, invoice|null, questionnaire|null, buyback|null,
+        buttons:[{label, url, note}]}
+     Every value is written with textContent: nothing from the Sheet becomes HTML. -->
+
+<div class="nav-accent-bar"></div>
+<nav class="site-nav">
+  <canvas class="starfield-nav" aria-hidden="true"></canvas>
+  <a class="nav-logo" href="https://longboardtechnology.com">Longboard<span>Technology</span></a>
+  <ul class="nav-links">
+    <li><a href="https://tools.longboardtechnology.com/">Tools</a></li>
+    <li><a class="active" href="/">Test Fleet</a></li>
+  </ul>
+</nav>
+
+<canvas class="starfield" id="stars" aria-hidden="true"></canvas>
+
+<main class="page" aria-live="polite">
+
+  <!-- Loading / setting up (pending) -->
+  <section id="v-wait" class="portal-msg">
+    <div class="pulse" aria-hidden="true"></div>
+    <h1 class="headline" id="wait-title">Loading your page…</h1>
+    <p class="sub" id="wait-sub"></p>
+  </section>
+
+  <!-- Invalid link -->
+  <section id="v-invalid" class="portal-msg" hidden>
+    <span class="badge">AT Mini · Test Fleet</span>
+    <h1 class="headline">This link isn't valid.</h1>
+    <p class="sub">Email me and I'll send you yours: <a href="mailto:David@longboardtechnology.com">David@longboardtechnology.com</a></p>
+  </section>
+
+  <!-- Couldn't reach the Sheet -->
+  <section id="v-error" class="portal-msg" hidden>
+    <span class="badge">AT Mini · Test Fleet</span>
+    <h1 class="headline">Your page didn't load.</h1>
+    <p class="sub">Something between here and the tracker didn't answer. Try again in a minute.</p>
+    <button class="btn btn-secondary" id="retry" type="button">Try again</button>
+  </section>
+
+  <!-- The tester's page -->
+  <section id="v-tester" class="col" hidden>
+    <div class="portal-head">
+      <span class="badge">AT Mini · Test Fleet</span>
+      <h1 class="headline">Hi <span data-f="first"></span></h1>
+      <div class="portal-id">Tester <span data-f="id"></span></div>
+    </div>
+
+    <div class="status-card">
+      <div class="section-label">Status</div>
+      <p class="status-text" data-f="status"></p>
+      <p class="status-sub" id="tracking" hidden>Tracking: <a id="tracking-link" target="_blank" rel="noopener"></a><span id="tracking-text"></span></p>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-item" data-show="setup"><h2>Your setup and price</h2><p data-f="setup"></p></div>
+      <div class="info-item" data-show="signed"><h2>Signed</h2><p data-f="signed"></p></div>
+      <div class="info-item" data-show="invoice"><h2>Invoice</h2><p data-f="invoice"></p></div>
+      <div class="info-item" data-show="questionnaire"><h2>Questionnaire</h2><p data-f="questionnaire"></p></div>
+      <div class="info-item" data-show="buyback"><h2>Buyback</h2><p data-f="buyback"></p></div>
+    </div>
+
+    <div class="actions" id="actions" hidden>
+      <h2>Next</h2>
+      <div id="action-list"></div>
+    </div>
+
+    <p class="portal-foot">Questions? Reply to any of my emails.</p>
+  </section>
+
+  <footer class="footer">&copy; 2026 Longboard Technology</footer>
+</main>
+
+<script src="/site.js"></script>
+<script>
+(function () {
+  'use strict';
+  // The Apps Script web app's /exec URL (tranche 6 deploys it). If a browser
+  // can't read it cross-origin, proxy it in /_redirects and point this at that path.
+  var API = 'https://script.google.com/macros/s/AKfycbzJ5-_WTc8EFjth09PRxiDHCFZSN8BZy3JPg2NwtlIkRMKF2HxsrKhEJHcccNNfxR6z/exec';
+  var NEW_WAIT_MS = 120000;   // "Setting up your page…" retries for about 2 minutes (SIGNUP_DESIGN)
+  var RETRY_MS = 8000;
+
+  var q = new URLSearchParams(window.location.search);
+  var token = q.get('t') || '';
+  var isNew = q.get('new') === '1';
+  var started = Date.now();
+  var views = ['wait', 'invalid', 'error', 'tester'];
+
+  function show(name) {
+    views.forEach(function (v) { document.getElementById('v-' + v).hidden = (v !== name); });
+  }
+  function waiting(title, sub) {
+    document.getElementById('wait-title').textContent = title;
+    document.getElementById('wait-sub').textContent = sub || '';
+    show('wait');
+  }
+
+  function safeUrl(u) {
+    try { var x = new URL(u); return (x.protocol === 'https:' || x.protocol === 'http:') ? x.toString() : ''; }
+    catch (e) { return ''; }
+  }
+
+  function render(d) {
+    document.querySelectorAll('[data-f]').forEach(function (el) {
+      var v = d[el.getAttribute('data-f')];
+      el.textContent = (v === null || v === undefined) ? '' : String(v);
+    });
+    document.querySelectorAll('[data-show]').forEach(function (el) {
+      var v = d[el.getAttribute('data-show')];
+      el.hidden = !(v !== null && v !== undefined && v !== '');
+    });
+
+    var tr = d.tracking, trEl = document.getElementById('tracking');
+    var link = document.getElementById('tracking-link'), txt = document.getElementById('tracking-text');
+    trEl.hidden = !(tr && tr.text);
+    if (tr && tr.text) {
+      var u = safeUrl(tr.url || '');
+      link.hidden = !u; txt.hidden = !!u;
+      if (u) { link.href = u; link.textContent = tr.text; } else { txt.textContent = tr.text; }
+    }
+
+    var list = document.getElementById('action-list');
+    list.textContent = '';
+    var buttons = Array.isArray(d.buttons) ? d.buttons : [];
+    buttons.forEach(function (b) {
+      var u = safeUrl(b.url || '');
+      if (!u) return;
+      var row = document.createElement('div'); row.className = 'action';
+      var a = document.createElement('a');
+      a.className = 'btn btn-primary'; a.href = u; a.textContent = b.label || 'Open';
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        TF.openForm(u, b.label, function () { load(true); });
+      });
+      row.appendChild(a);
+      if (b.note) { var n = document.createElement('span'); n.className = 'note'; n.textContent = b.note; row.appendChild(n); }
+      list.appendChild(row);
+    });
+    document.getElementById('actions').hidden = list.children.length === 0;
+
+    document.title = 'Tester ' + (d.id || '') + ' — AT Mini Test Fleet';
+    show('tester');
+  }
+
+  var timer = null;
+  function later() { clearTimeout(timer); timer = setTimeout(function () { load(false); }, RETRY_MS); }
+
+  function load(quiet) {
+    if (!/^[0-9a-zA-Z_-]{20,64}$/.test(token)) { show('invalid'); return; }
+    if (!quiet && document.getElementById('v-tester').hidden) {
+      if (isNew) waiting('Got it. Setting up your page…', 'This takes up to a minute. You\'ll also get the link by email.');
+    }
+    fetch(API + '?t=' + encodeURIComponent(token), { cache: 'no-store', credentials: 'omit' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        if (d && d.id) { render(d); return; }
+        var s = d && d.status;
+        var inGrace = isNew && Date.now() - started < NEW_WAIT_MS;
+        if (s === 'pending' || inGrace) {
+          if (!isNew || Date.now() - started < NEW_WAIT_MS) {
+            waiting('Got it. Setting up your page…', 'This takes up to a minute. You\'ll also get the link by email.');
+            later(); return;
+          }
+        }
+        show('invalid');
+      })
+      .catch(function () {
+        if (!document.getElementById('v-tester').hidden) return;   // keep what's shown
+        show('error');
+      });
+  }
+
+  document.getElementById('retry').addEventListener('click', function () { started = Date.now(); load(false); });
+  load(false);
+})();
+</script>
+</body>
+</html>
