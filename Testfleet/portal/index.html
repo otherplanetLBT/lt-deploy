@@ -19,7 +19,9 @@
        {"status":"pending"} · {"status":"invalid"} · the view_() object:
        {first, id, status (a sentence), tracking:{text,url}|null, setup|null,
         signed|null, invoice|null, questionnaire|null, buyback|null,
-        buttons:[{label, url, note}]}
+        buttons:[{label, url, note}], changeSetup (url)|'',
+        checklist:[{key, label, done, note, url, external, print, upload, notes}], notes (text)}  (tranche 16, D-036/D-037/D-038)
+     Uploads: POST <API> text/plain JSON, chunked (Code.gs doPost).
      Every value is written with textContent: nothing from the Sheet becomes HTML. -->
 
 <div class="nav-accent-bar"></div>
@@ -73,11 +75,33 @@
     </div>
 
     <div class="info-grid">
-      <div class="info-item" data-show="setup"><h2>Your setup and price</h2><p data-f="setup"></p></div>
+      <div class="info-item" data-show="setup"><h2>Your setup and price</h2><p data-f="setup"></p>
+        <p id="change-setup-row" hidden><a class="btn btn-secondary btn-small" id="change-setup" href="#">Change setup</a> <span class="note">Any time until you pay.</span></p></div>
       <div class="info-item" data-show="signed"><h2>Signed</h2><p data-f="signed"></p></div>
       <div class="info-item" data-show="invoice"><h2>Invoice</h2><p data-f="invoice"></p></div>
       <div class="info-item" data-show="questionnaire"><h2>Questionnaire</h2><p data-f="questionnaire"></p></div>
       <div class="info-item" data-show="buyback"><h2>Buyback</h2><p data-f="buyback"></p></div>
+    </div>
+
+    <div class="checklist" id="checklist" hidden>
+      <h2>Your checklist</h2>
+      <ul id="check-list"></ul>
+    </div>
+
+    <div class="upload-panel" id="upload-panel" hidden>
+      <h2>Send photos and video</h2>
+      <p class="note">Straight into your own folder. Any size; big videos take a while, so keep this page open until it says done.</p>
+      <input type="file" id="up-files" multiple accept="image/*,video/*">
+      <button class="btn btn-primary btn-small" id="up-go" type="button">Upload</button>
+      <ul id="up-status" class="up-status"></ul>
+    </div>
+
+    <div class="upload-panel" id="notes-panel" hidden>
+      <h2>Your notes</h2>
+      <p class="note">Anything you want to keep track of: rides, wear, setup changes. Edit any time. Only you and I see them.</p>
+      <textarea id="notes-text" rows="10" maxlength="20000"></textarea>
+      <button class="btn btn-primary btn-small" id="notes-save" type="button">Save notes</button>
+      <span class="note" id="notes-status"></span>
     </div>
 
     <div class="actions" id="actions" hidden>
@@ -159,6 +183,55 @@
     });
     document.getElementById('actions').hidden = list.children.length === 0;
 
+    var cs = safeUrl(d.changeSetup || ''), csRow = document.getElementById('change-setup-row');
+    csRow.hidden = !cs;
+    if (cs) { var csA = document.getElementById('change-setup'); csA.href = cs;
+      csA.onclick = function (e) { e.preventDefault(); TF.openForm(cs, 'Change setup', function () { load(true); }); }; }
+
+    var cl = document.getElementById('check-list'); cl.textContent = '';
+    (Array.isArray(d.checklist) ? d.checklist : []).forEach(function (c) {
+      var actionable = c.url || c.print || c.upload || c.notes;
+      var li = document.createElement('li'); li.className = c.done ? 'done' : (actionable ? 'todo' : 'todo locked');
+      li.setAttribute('data-key', c.key || '');
+      var mark = document.createElement('span'); mark.className = 'mark'; mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = c.done ? '✓' : ''; li.appendChild(mark);
+      var body = document.createElement('div'); body.className = 'body';
+      var t = document.createElement('div'); t.className = 'label'; t.textContent = c.label || ''; body.appendChild(t);
+      if (c.note) { var n = document.createElement('div'); n.className = 'note'; n.textContent = c.note; body.appendChild(n); }
+      var u = safeUrl(c.url || '');
+      if (u) {
+        var a = document.createElement('a'); a.className = 'btn btn-primary btn-small'; a.href = u;
+        a.textContent = c.key === 'discord' ? 'Join' : c.key === 'shipping' ? 'Track' : c.key === 'failure' ? 'Report' : c.key === 'checkin' ? 'Check in' :
+          c.key === 'buyback' ? 'Request' : (c.done ? 'Update' : 'Open');
+        if (c.key === 'shipping' || c.key === 'failure' || c.key === 'checkin') a.className = 'btn btn-secondary btn-small';
+        if (c.key === 'discord' || c.external) { a.target = '_blank'; a.rel = 'noopener'; }
+        else a.addEventListener('click', function (e) { e.preventDefault(); TF.openForm(u, c.label, function () { load(true); }); });
+        body.appendChild(a);
+      }
+      if (c.print) {
+        var p = document.createElement('a'); p.className = 'btn btn-secondary btn-small';
+        p.href = '/portal/waiver/?t=' + encodeURIComponent(token); p.target = '_blank'; p.rel = 'noopener';
+        p.textContent = 'Print signed waiver'; body.appendChild(p);
+      }
+      if (c.notes) {
+        var nb = document.createElement('button'); nb.type = 'button'; nb.className = 'btn btn-secondary btn-small';
+        nb.textContent = 'Open notes';
+        nb.addEventListener('click', function () { var np = document.getElementById('notes-panel'); np.hidden = false; np.scrollIntoView({ behavior: 'smooth' }); });
+        body.appendChild(nb);
+      }
+      if (c.upload) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary btn-small';
+        b.textContent = 'Upload';
+        b.addEventListener('click', function () { var up = document.getElementById('upload-panel'); up.hidden = false; up.scrollIntoView({ behavior: 'smooth' }); });
+        body.appendChild(b);
+      }
+      li.appendChild(body); cl.appendChild(li);
+    });
+    document.getElementById('checklist').hidden = cl.children.length === 0;
+    if (cl.children.length) document.getElementById('actions').hidden = true;   // the checklist carries every action
+    var nt = document.getElementById('notes-text');
+    if (!notesDirty) nt.value = typeof d.notes === 'string' ? d.notes : '';
+
     document.title = 'Tester ' + (d.id || '') + ' — AT Mini Test Fleet';
     show('tester');
   }
@@ -190,6 +263,64 @@
         show('error');
       });
   }
+
+  // ---- notes (D-038): saved by the script to the `notes` tab ----
+  var notesDirty = false;
+  document.getElementById('notes-text').addEventListener('input', function () { notesDirty = true; document.getElementById('notes-status').textContent = 'Not saved yet.'; });
+  document.getElementById('notes-save').addEventListener('click', function () {
+    var btn = this, st = document.getElementById('notes-status');
+    btn.disabled = true; st.textContent = 'Saving…';
+    post({ t: token, op: 'notes', text: document.getElementById('notes-text').value })
+      .then(function (r) { if (r.error) throw new Error(r.error); notesDirty = false; st.textContent = 'Saved ' + r.at + '.'; })
+      .catch(function (e) { st.textContent = 'Not saved: ' + e.message; })
+      .then(function () { btn.disabled = false; });
+  });
+
+  // ---- uploads: chunked through the script into the tester's Drive folder (D-037) ----
+  var CHUNK = 4 * 1024 * 1024;   // a multiple of 256 KiB, as Drive's resumable upload requires
+  function post(body) {
+    return fetch(API, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body) }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+  function b64(buf) {
+    var bytes = new Uint8Array(buf), s = '', step = 0x8000;
+    for (var i = 0; i < bytes.length; i += step) s += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    return btoa(s);
+  }
+  function uploadOne(file, line) {
+    function say(t) { line.textContent = file.name + ': ' + t; }
+    say('starting…');
+    return post({ t: token, op: 'start', name: file.name, type: file.type || 'application/octet-stream', size: file.size })
+      .then(function (r) {
+        if (r.error) throw new Error(r.error);
+        var key = r.key, offset = 0;
+        function next() {
+          var end = Math.min(offset + CHUNK, file.size);
+          return file.slice(offset, end).arrayBuffer().then(function (buf) {
+            return post({ t: token, op: 'chunk', key: key, offset: offset, data: b64(buf) });
+          }).then(function (c) {
+            if (c.error) throw new Error(c.error);
+            if (c.done) {
+              if (Number(c.size) !== file.size) throw new Error('size mismatch: sent ' + file.size + ', Drive has ' + c.size);
+              say('done (' + (file.size / 1048576).toFixed(1) + ' MB)'); line.className = 'ok'; return;
+            }
+            offset = c.next; say(Math.round(100 * offset / file.size) + '%'); return next();
+          });
+        }
+        return next();
+      })
+      .catch(function (e) { say('failed: ' + e.message); line.className = 'bad'; });
+  }
+  document.getElementById('up-go').addEventListener('click', function () {
+    var files = Array.prototype.slice.call(document.getElementById('up-files').files || []);
+    var st = document.getElementById('up-status'), btn = this;
+    if (!files.length) return;
+    btn.disabled = true;
+    files.reduce(function (p, f) {
+      var li = document.createElement('li'); st.appendChild(li);
+      return p.then(function () { return uploadOne(f, li); });
+    }, Promise.resolve()).then(function () { btn.disabled = false; document.getElementById('up-files').value = ''; });
+  });
 
   document.getElementById('retry').addEventListener('click', function () { started = Date.now(); load(false); });
   load(false);

@@ -445,3 +445,23 @@ td.total { color: var(--white); font-weight: 700; }
   .nav-logo { font-size: 0.5rem; letter-spacing: 0.14em; }
   .nav-links a { padding: 0 0.4rem; letter-spacing: 0.1em; }
 }
+
+/* Tester portal: checklist, upload panel (tranche 16, D-036/D-037) */
+.btn-small { padding: 0.45rem 0.9rem; font-size: 0.7rem; }
+.checklist, .upload-panel { margin-top: 2rem; }
+.checklist h2, .upload-panel h2 { font-family: 'Orbitron', sans-serif; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--white); margin-bottom: 1rem; }
+.checklist ul { list-style: none; display: grid; gap: 0.6rem; }
+.checklist li { display: flex; gap: 0.9rem; align-items: flex-start; padding: 0.8rem 1rem; border: 1px solid var(--border-mid); }
+.checklist li.done { border-color: var(--accent); }
+.checklist .mark { flex: 0 0 1.4rem; height: 1.4rem; border: 1px solid var(--border-mid); display: grid; place-items: center; color: var(--navy); font-weight: 700; font-size: 0.85rem; }
+.checklist li.done .mark { background: var(--accent); border-color: var(--accent); }
+.checklist .body { flex: 1; display: flex; flex-wrap: wrap; gap: 0.4rem 0.75rem; align-items: center; }
+.checklist .label { flex: 1 1 100%; font-size: 0.86rem; color: var(--white); }
+.checklist .note, .upload-panel .note { font-size: 0.75rem; color: var(--text-dim); flex: 1 1 100%; }
+.upload-panel input[type=file] { display: block; margin: 1rem 0; color: var(--text); font-family: inherit; font-size: 0.8rem; }
+.up-status { list-style: none; margin-top: 1rem; font-size: 0.78rem; color: var(--text-mid); display: grid; gap: 0.3rem; }
+.up-status .ok { color: var(--accent); }
+.up-status .bad { color: #ff8a8a; }
+.checklist li.locked { opacity: 0.45; }
+#notes-text { display: block; width: 100%; margin: 1rem 0; padding: 0.75rem; background: rgba(255,255,255,0.03); color: var(--text); border: 1px solid var(--border-mid); font-family: inherit; font-size: 0.82rem; line-height: 1.6; resize: vertical; }
+#notes-text:focus { outline: none; border-color: var(--accent); }

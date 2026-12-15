@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Signed waiver — AT Mini Test Fleet</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  /* A print page: plain paper look on screen and on paper. Text: AT Mini Test Fleet's Program/WAIVER.md, version W1-draft. */
+  body { font: 15px/1.6 Georgia, 'Times New Roman', serif; color: #111; background: #fff; max-width: 720px; margin: 2rem auto; padding: 0 1.25rem; }
+  h1 { font-size: 1.4rem; margin-bottom: 0.2rem; }
+  .meta { color: #555; font-size: 0.85rem; margin-bottom: 1.5rem; }
+  ol li { margin-bottom: 0.6rem; }
+  .sig { margin-top: 2rem; border-top: 1px solid #999; padding-top: 1rem; display: grid; grid-template-columns: 9rem 1fr; gap: 0.4rem 1rem; }
+  .sig dt { color: #555; }
+  .sig img { max-width: 280px; max-height: 110px; }
+  .bar { margin: 1.5rem 0; }
+  .bar button { font: inherit; padding: 0.4rem 1rem; cursor: pointer; }
+  .msg { color: #555; }
+  .mismatch { color: #a00; font-size: 0.85rem; }
+  @media print { .bar { display: none; } body { margin: 0 auto; } }
+</style>
+</head>
+<body>
+  <p class="msg" id="msg">Loading your signed waiver…</p>
+  <article id="doc" hidden>
+    <h1>Waiver and release of liability</h1>
+    <div class="meta">AT Mini Test Fleet · tester <span id="f-id"></span> · waiver version <span id="f-version"></span></div>
+    <p class="mismatch" id="mismatch" hidden>This page shows waiver text version W1-draft; you signed version <span id="f-version2"></span>. Email me for the exact text you signed.</p>
+    <p><strong>Please read this carefully. By signing it you give up legal rights.</strong></p>
+    <ol>
+      <li><strong>I understand the risks.</strong> Skateboarding is dangerous. Riding can cause serious injury, permanent disability and death. AT Mini trucks are <strong>experimental prototypes</strong>, made by 3D printing, <strong>expected to wear and break</strong>, and their limits are not known. A truck, a deck or any part can <strong>fail suddenly while I'm riding</strong>, without warning, and throw me off. I also know the other risks of riding: falls, surfaces, traffic, weather, other people and my own mistakes.</li>
+      <li><strong>I choose to ride anyway,</strong> knowing all of that, and I accept every risk of riding this board, known and unknown.</li>
+      <li><strong>I release</strong> [LLC name], its owner, members and anyone working for it ("the Released Parties") from any claim for injury, death, or damage to property that comes from my riding, handling or testing the board, <strong>including claims caused by the Released Parties' own negligence.</strong> I promise not to sue them over those claims.</li>
+      <li><strong>Not covered:</strong> this release doesn't cover gross negligence or intentional harm, or anything the law doesn't let me waive.</li>
+      <li><strong>I'm 18 or older,</strong> I'm signing for myself, and I'm not signing for anyone else.</li>
+      <li><strong>Other riders:</strong> I won't let anyone ride the board unless [per Part 1 § 5].</li>
+      <li><strong>This binds</strong> my heirs and anyone who claims through me.</li>
+      <li>I've read this, I understand it, and I'm signing it of my own free will.</li>
+    </ol>
+    <dl class="sig">
+      <dt>Full name</dt><dd id="f-name"></dd>
+      <dt>Signed</dt><dd id="f-date"></dd>
+      <dt>Version</dt><dd id="f-version3"></dd>
+      <dt>Signature</dt><dd><img id="f-sig" alt="Signature" hidden></dd>
+    </dl>
+    <div class="bar"><button type="button" onclick="window.print()">Print or save as PDF</button></div>
+  </article>
+<script>
+(function () {
+  'use strict';
+  var API = 'https://script.google.com/macros/s/AKfycbzJ5-_WTc8EFjth09PRxiDHCFZSN8BZy3JPg2NwtlIkRMKF2HxsrKhEJHcccNNfxR6z/exec';
+  var TEXT_VERSION = 'W1-draft';
+  var t = new URLSearchParams(location.search).get('t') || '';
+  var msg = document.getElementById('msg');
+  function set(id, v) { document.getElementById(id).textContent = v || ''; }
+  if (!/^[0-9a-zA-Z_-]{20,64}$/.test(t)) { msg.textContent = 'This link isn\'t valid.'; return; }
+  fetch(API + '?view=waiver&t=' + encodeURIComponent(t), { cache: 'no-store', credentials: 'omit' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d.status === 'invalid') { msg.textContent = 'This link isn\'t valid.'; return; }
+      if (d.status !== 'ok') { msg.textContent = 'No signed waiver yet. Sign it from your page first.'; return; }
+      set('f-id', d.id); set('f-name', d.name); set('f-date', d.date);
+      set('f-version', d.version); set('f-version2', d.version); set('f-version3', d.version);
+      document.getElementById('mismatch').hidden = d.version === TEXT_VERSION;
+      try { var u = new URL(d.signature); if (u.protocol === 'https:') { var im = document.getElementById('f-sig'); im.src = u.toString(); im.hidden = false; im.onerror = function () { im.hidden = true; }; } } catch (e) {}
+      msg.hidden = true; document.getElementById('doc').hidden = false;
+      document.title = 'Signed waiver ' + d.id + ' — AT Mini Test Fleet';
+    })
+    .catch(function () { msg.textContent = 'Your waiver didn\'t load. Try again in a minute.'; });
+})();
+</script>
+</body>
+</html>
