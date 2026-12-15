@@ -5,15 +5,13 @@ REM Conversation-driven push. Update the commit message each run to match what
 REM this session is shipping; the comment below records the intended changeset.
 REM (For ad-hoc solo pushes outside a conversation, use Manual push.bat.)
 REM
-REM Shipping this run -- AT Mini Test Fleet, tranche 16:
+REM Shipping this run -- AT Mini Test Fleet, tranche 16 (follow-up):
 REM
-REM   1. Testfleet/portal/index.html: checklist, Change setup button,
-REM      photo/video upload panel (chunked to the Apps Script).
-REM   2. Testfleet/portal/waiver/index.html (new): printable signed waiver.
-REM   3. Testfleet/site.css: checklist and upload styles. Nothing outside Testfleet/.
+REM   Testfleet/portal/index.html and Testfleet/portal/waiver/index.html:
+REM   API now points at the new Apps Script deployment (...MypQfQ). Nothing else.
 REM
-REM Verification: git status --short in deploy/ listed only these three paths;
-REM      render 1280/390 px with mocked data, no page errors.
+REM Verification: git status --short listed only these two files; the new
+REM      /exec returns the checklist for AT-003.
 REM ---------------------------------------------------------------------------
 REM Standing note (not per-session): the automatic glossary.db copy step was
 REM removed 2026-08-28 by operator decision -- the glossary DB doesn't change
@@ -25,7 +23,7 @@ REM ---------------------------------------------------------------------------
 
 git add -A
 git status
-git commit -m "Testfleet: portal checklist, uploads, printable waiver"
+git commit -m "Testfleet: portal points at the new Apps Script deployment"
 git push origin main
 
 pause
