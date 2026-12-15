@@ -7,12 +7,13 @@ REM (For ad-hoc solo pushes outside a conversation, use Manual push.bat.)
 REM
 REM Shipping this run -- AT Mini Test Fleet, tranche 15:
 REM
-REM   1. Testfleet/wheels/: 9 wheel photos (JPG, 600 px) for the Tally
-REM      application and checkout forms, which show the picked wheel's
-REM      photo. Nothing else changes; nothing outside Testfleet/.
+REM   1. Testfleet/index.html: landing page rewritten to Program/LANDING.md
+REM      draft 3 (approved 2026-12-14). Same head, nav, CSS and JS.
+REM   2. Testfleet/portal/index.html: footer line now shows the email
+REM      address (mailto). Nothing outside Testfleet/.
 REM
-REM Verification: git status --short in deploy/ listed only Testfleet/wheels/
-REM      before this run; sha256 of the 9 files equals the source copies.
+REM Verification: git status --short in deploy/ listed only these two files;
+REM      landing text 21/21 items found in LANDING.md; render check clean.
 REM ---------------------------------------------------------------------------
 REM Standing note (not per-session): the automatic glossary.db copy step was
 REM removed 2026-08-28 by operator decision -- the glossary DB doesn't change
@@ -24,7 +25,7 @@ REM ---------------------------------------------------------------------------
 
 git add -A
 git status
-git commit -m "Testfleet: add wheel photos for the application forms"
+git commit -m "Testfleet: landing page draft 3, portal footer email"
 git push origin main
 
 pause
