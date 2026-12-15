@@ -20,7 +20,7 @@
        {first, id, status (a sentence), tracking:{text,url}|null, setup|null,
         signed|null, invoice|null, questionnaire|null, buyback|null,
         buttons:[{label, url, note}], changeSetup (url)|'',
-        checklist:[{key, label, done, note, url, external, print, upload, notes}], notes (text)}  (tranche 16, D-036/D-037/D-038)
+        checklist:[{key, label, done, note, url, external, print, upload, folder, notes}], notes (text)}  (tranche 16, D-036/D-037/D-038)
      Uploads: POST <API> text/plain JSON, chunked (Code.gs doPost).
      Every value is written with textContent: nothing from the Sheet becomes HTML. -->
 
@@ -94,6 +94,8 @@
       <input type="file" id="up-files" multiple accept="image/*,video/*">
       <button class="btn btn-primary btn-small" id="up-go" type="button">Upload</button>
       <ul id="up-status" class="up-status"></ul>
+      <h3 class="up-h">What you've sent</h3>
+      <ul id="up-files-list" class="up-status"><li>Loading…</li></ul>
     </div>
 
     <div class="upload-panel" id="notes-panel" hidden>
@@ -219,10 +221,15 @@
         nb.addEventListener('click', function () { var np = document.getElementById('notes-panel'); np.hidden = false; np.scrollIntoView({ behavior: 'smooth' }); });
         body.appendChild(nb);
       }
+      var fu = safeUrl(c.folder || '');
+      if (fu) {
+        var fa = document.createElement('a'); fa.className = 'btn btn-secondary btn-small'; fa.href = fu;
+        fa.target = '_blank'; fa.rel = 'noopener'; fa.textContent = 'Open your folder'; body.appendChild(fa);
+      }
       if (c.upload) {
         var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary btn-small';
         b.textContent = 'Upload';
-        b.addEventListener('click', function () { var up = document.getElementById('upload-panel'); up.hidden = false; up.scrollIntoView({ behavior: 'smooth' }); });
+        b.addEventListener('click', function () { var up = document.getElementById('upload-panel'); up.hidden = false; listFiles(); up.scrollIntoView({ behavior: 'smooth' }); });
         body.appendChild(b);
       }
       li.appendChild(body); cl.appendChild(li);
@@ -311,6 +318,33 @@
       })
       .catch(function (e) { say('failed: ' + e.message); line.className = 'bad'; });
   }
+  // D-039: the tester's own portal uploads, each removable (moves to the operator's trash)
+  function listFiles() {
+    var ul = document.getElementById('up-files-list');
+    post({ t: token, op: 'list' }).then(function (r) {
+      ul.textContent = '';
+      if (r.error) { var e = document.createElement('li'); e.textContent = r.error; ul.appendChild(e); return; }
+      if (!r.files.length) { var n = document.createElement('li'); n.textContent = 'Nothing yet.'; ul.appendChild(n); return; }
+      r.files.forEach(function (f) {
+        var li = document.createElement('li');
+        var a = document.createElement('a'); var u = safeUrl(f.url || '');
+        a.textContent = f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB)';
+        if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener'; }
+        li.appendChild(a);
+        var x = document.createElement('button'); x.type = 'button'; x.className = 'btn btn-secondary btn-small up-rm'; x.textContent = 'Remove';
+        x.addEventListener('click', function () {
+          if (!window.confirm('Remove ' + f.name + '?')) return;
+          x.disabled = true;
+          post({ t: token, op: 'remove', fileId: f.id }).then(function (r2) {
+            if (r2.error) { x.disabled = false; window.alert(r2.error); return; }
+            listFiles();
+          }).catch(function () { x.disabled = false; });
+        });
+        li.appendChild(x); ul.appendChild(li);
+      });
+    }).catch(function () { ul.textContent = 'Couldn\'t load the list. Try again in a minute.'; });
+  }
+
   document.getElementById('up-go').addEventListener('click', function () {
     var files = Array.prototype.slice.call(document.getElementById('up-files').files || []);
     var st = document.getElementById('up-status'), btn = this;
@@ -319,7 +353,7 @@
     files.reduce(function (p, f) {
       var li = document.createElement('li'); st.appendChild(li);
       return p.then(function () { return uploadOne(f, li); });
-    }, Promise.resolve()).then(function () { btn.disabled = false; document.getElementById('up-files').value = ''; });
+    }, Promise.resolve()).then(function () { btn.disabled = false; document.getElementById('up-files').value = ''; listFiles(); });
   });
 
   document.getElementById('retry').addEventListener('click', function () { started = Date.now(); load(false); });
