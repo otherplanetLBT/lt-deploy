@@ -5,19 +5,14 @@ REM Conversation-driven push. Update the commit message each run to match what
 REM this session is shipping; the comment below records the intended changeset.
 REM (For ad-hoc solo pushes outside a conversation, use Manual push.bat.)
 REM
-REM Shipping this run -- AT Mini Test Fleet, tranche 14:
+REM Shipping this run -- AT Mini Test Fleet, tranche 15:
 REM
-REM   1. New static site folder Testfleet/ (the test-fleet pages, D-021/D-029):
-REM      index.html (Test-fleet page), apply/index.html (Apply page, embeds
-REM      Tally F1), portal/index.html (Tester portal, reads the Apps Script
-REM      web app), plus site.css, site.js, favicons and apple-touch-icon.
-REM      Self-contained styles (no dependency on Tools/shared.css).
-REM      A third Netlify site from this repo: base directory Testfleet/, no
-REM      build command. Nothing outside Testfleet/ is part of this push.
+REM   1. Testfleet/wheels/: 9 wheel photos (JPG, 600 px) for the Tally
+REM      application and checkout forms, which show the picked wheel's
+REM      photo. Nothing else changes; nothing outside Testfleet/.
 REM
-REM Verification: git status --short in deploy/ listed only Testfleet/ before
-REM this run; pages rendered and checked in tranche 12.
-
+REM Verification: git status --short in deploy/ listed only Testfleet/wheels/
+REM      before this run; sha256 of the 9 files equals the source copies.
 REM ---------------------------------------------------------------------------
 REM Standing note (not per-session): the automatic glossary.db copy step was
 REM removed 2026-08-28 by operator decision -- the glossary DB doesn't change
@@ -29,7 +24,7 @@ REM ---------------------------------------------------------------------------
 
 git add -A
 git status
-git commit -m "Add Testfleet/: test-fleet site (Test-fleet page, Apply page, Tester portal)"
+git commit -m "Testfleet: add wheel photos for the application forms"
 git push origin main
 
 pause
