@@ -8,11 +8,14 @@
 <title>Signed waiver — AT Mini Test Fleet</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
-  /* A print page: plain paper look on screen and on paper. Text: AT Mini Test Fleet's Program/WAIVER.md, version W1-draft. */
+  /* A print page: plain paper look on screen and on paper. Text: AT Mini Test Fleet's Program/WAIVER.md, version W1, copied in by its Audit/render_legal.py. */
   body { font: 15px/1.6 Georgia, 'Times New Roman', serif; color: #111; background: #fff; max-width: 720px; margin: 2rem auto; padding: 0 1.25rem; }
   h1 { font-size: 1.4rem; margin-bottom: 0.2rem; }
   .meta { color: #555; font-size: 0.85rem; margin-bottom: 1.5rem; }
-  ol li { margin-bottom: 0.6rem; }
+  h2 { font-size: 1.05rem; margin: 1.3rem 0 0.3rem; break-after: avoid; }
+  li { margin-bottom: 0.4rem; }
+  .ticks { list-style: none; padding-left: 0; }
+  .ticks li::before { content: "\2611\00a0"; }
   .sig { margin-top: 2rem; border-top: 1px solid #999; padding-top: 1rem; display: grid; grid-template-columns: 9rem 1fr; gap: 0.4rem 1rem; }
   .sig dt { color: #555; }
   .sig img { max-width: 280px; max-height: 110px; }
@@ -20,26 +23,67 @@
   .bar button { font: inherit; padding: 0.4rem 1rem; cursor: pointer; }
   .msg { color: #555; }
   .mismatch { color: #a00; font-size: 0.85rem; }
-  @media print { .bar { display: none; } body { margin: 0 auto; } }
+  @media print { .bar { display: none; } body { margin: 0 auto; padding: 0; max-width: none; font-size: 10.5pt; line-height: 1.4; } h2 { margin: 0.8rem 0 0.2rem; } li { margin-bottom: 0.2rem; } .sig { break-inside: avoid; margin-top: 1rem; } }
 </style>
 </head>
 <body>
   <p class="msg" id="msg">Loading your signed waiver…</p>
   <article id="doc" hidden>
-    <h1>Waiver and release of liability</h1>
     <div class="meta">AT Mini Test Fleet · tester <span id="f-id"></span> · waiver version <span id="f-version"></span></div>
-    <p class="mismatch" id="mismatch" hidden>This page shows waiver text version W1-draft; you signed version <span id="f-version2"></span>. Email me for the exact text you signed.</p>
-    <p><strong>Please read this carefully. By signing it you give up legal rights.</strong></p>
-    <ol>
-      <li><strong>I understand the risks.</strong> Skateboarding is dangerous. Riding can cause serious injury, permanent disability and death. AT Mini trucks are <strong>experimental prototypes</strong>, made by 3D printing, <strong>expected to wear and break</strong>, and their limits are not known. A truck, a deck or any part can <strong>fail suddenly while I'm riding</strong>, without warning, and throw me off. I also know the other risks of riding: falls, surfaces, traffic, weather, other people and my own mistakes.</li>
-      <li><strong>I choose to ride anyway,</strong> knowing all of that, and I accept every risk of riding this board, known and unknown.</li>
-      <li><strong>I release</strong> [LLC name], its owner, members and anyone working for it ("the Released Parties") from any claim for injury, death, or damage to property that comes from my riding, handling or testing the board, <strong>including claims caused by the Released Parties' own negligence.</strong> I promise not to sue them over those claims.</li>
-      <li><strong>Not covered:</strong> this release doesn't cover gross negligence or intentional harm, or anything the law doesn't let me waive.</li>
-      <li><strong>I'm 18 or older,</strong> I'm signing for myself, and I'm not signing for anyone else.</li>
-      <li><strong>Other riders:</strong> I won't let anyone ride the board unless [per Part 1 § 5].</li>
-      <li><strong>This binds</strong> my heirs and anyone who claims through me.</li>
-      <li>I've read this, I understand it, and I'm signing it of my own free will.</li>
-    </ol>
+    <p class="mismatch" id="mismatch" hidden>This page shows waiver text version W1; you signed version <span id="f-version2"></span>. Email me for the exact text you signed.</p>
+<!-- LEGAL:WAIVER START -->
+<h1>WAIVER AND RELEASE OF LIABILITY, ASSUMPTION OF RISK, AND PROMISE NOT TO SUE</h1>
+<p><strong>PLEASE READ THIS CAREFULLY BEFORE YOU SIGN. BY SIGNING IT YOU GIVE UP LEGAL RIGHTS, INCLUDING THE RIGHT TO SUE FOR INJURY OR DEATH CAUSED BY NEGLIGENCE.</strong></p>
+<p>In this waiver, "I" and "me" are the person signing. <strong>"The Released Parties"</strong> are Longboard Technology LLC, a Utah limited liability company; David Hendry, who owns it and designs and builds the boards; and anyone else working for it or on its behalf. <strong>"The board"</strong> is any AT Mini test fleet board I ride, handle or test, now or later: its trucks, deck, wheels and every other part, a second deck, and any replacement I'm sent, whether I bought it or borrowed it as a loaner.</p>
+<h2>1. What I've been told about the board</h2>
+<ul>
+<li>AT Mini trucks are <strong>experimental prototypes</strong>, hand-made by 3D printing. They are not a finished product, they have not passed any safety standard, and their limits are not known.</li>
+<li>They are expected to wear and break. Finding how and when they break is the reason the test fleet exists.</li>
+<li>A truck, the deck or any other part can <strong>fail suddenly while I'm riding, with no warning, and throw me off</strong>. It is not known which part will fail first, or when. A part might break with no crack or mark showing beforehand, so my check before a ride can't rule a failure out. An unglassed deck's strength is untested. A loaner can be built from parts another rider has already ridden.</li>
+<li>Skateboarding is dangerous even on proven gear. <strong>Riding can cause serious injury, permanent disability and death.</strong> Other risks include falls, speed, wobbles, road and path surfaces, debris, weather, darkness, traffic, other people, and my own mistakes.</li>
+</ul>
+<h2>2. My experience</h2>
+<p>I am an experienced rider. I know how to fall and how to bail. I've read the safety rules in § 5 and I'm able to follow them. I'm choosing to ride a prototype because I want to test it.</p>
+<h2>3. I accept the risks</h2>
+<p>In return for being sent or lent the board, and knowing all of the above, <strong>I choose to ride the board, and I accept every risk of riding, handling and testing it, known and unknown,</strong> including the risk that it fails.</p>
+<h2>4. I release the Released Parties, including from their own negligence</h2>
+<p>To the fullest extent the law allows, <strong>I release, waive and discharge the Released Parties from every claim</strong> for injury, illness, disability, death, or damage to property that comes from my riding, handling or testing the board, <strong>INCLUDING CLAIMS CAUSED BY THE RELEASED PARTIES' OWN NEGLIGENCE OR BY A DEFECT IN THE BOARD,</strong> and including negligence in designing, making, printing, assembling, testing, inspecting, shipping, repairing or rebuilding the board, or in warning me about it.</p>
+<h2>5. My safety rules</h2>
+<p>I will:</p>
+<ul>
+<li>wear a helmet, gloves, pads and wrist guards on every ride;</li>
+<li>look over the deck and both trucks before every ride;</li>
+<li>stop riding at the first crack, play or change in how it turns, and send a failure report;</li>
+<li>keep to places and speeds where I could get off the board under control if a part failed, and never ride in traffic;</li>
+<li>not modify, drill or replace any part of the trucks without Longboard Technology LLC's written approval;</li>
+<li>stop riding if Longboard Technology LLC tells me to;</li>
+<li><strong>not let anyone else ride it.</strong></li>
+</ul>
+<p>If I break these rules, I am responsible for what results. The release in § 4 applies whether or not I follow them.</p>
+<h2>6. I promise not to sue</h2>
+<p><strong>I promise not to sue the Released Parties</strong> over any claim this waiver releases.</p>
+<h2>7. Age, and riding for myself</h2>
+<p><strong>I am 18 or older.</strong> I'm signing for myself only. I'm the only one who rides the board.</p>
+<h2>8. What this doesn't cover</h2>
+<p>This waiver does not release gross negligence or intentional harm, or any claim the law doesn't allow me to waive. If any part of it can't be enforced, the rest still stands, and the release is read as broadly as the law allows.</p>
+<h2>9. Medical care</h2>
+<p>I'm responsible for my own medical care and its costs if I'm hurt.</p>
+<h2>10. Loaner boards</h2>
+<p>If the board is a loaner, it belongs to Longboard Technology LLC, and this waiver applies to it in full. I'll look after it, and I won't sell, lend or give it away. I'll give it back when Longboard Technology LLC asks, or sooner if I choose. I can ask to switch wheels from what's available. Normal wear and breakage cost me nothing.</p>
+<h2>11. The rest</h2>
+<ul>
+<li>This waiver binds me, my heirs, my estate, and anyone who claims through me.</li>
+<li>Utah law governs it. Any dispute goes to the state or federal courts in Utah.</li>
+<li>My typed name, my drawn signature and the boxes I tick are my signature, and I agree to sign electronically.</li>
+<li><strong>I have read this waiver, I understand it, and I'm signing it of my own free will.</strong> I understand I'm giving up substantial rights, including my right to sue.</li>
+</ul>
+<p><strong>Boxes ticked to sign:</strong></p>
+<ul class="ticks">
+<li>I understand the trucks are prototypes that are expected to break, and that a failure can cause serious injury or death.</li>
+<li>I understand I'm giving up my right to sue Longboard Technology LLC and David Hendry if I'm hurt, <strong>including where their own negligence or a defect in the board caused it.</strong></li>
+<li>I am 18 or older and signing for myself.</li>
+</ul>
+<!-- LEGAL:WAIVER END -->
     <dl class="sig">
       <dt>Full name</dt><dd id="f-name"></dd>
       <dt>Signed</dt><dd id="f-date"></dd>
@@ -52,7 +96,7 @@
 (function () {
   'use strict';
   var API = 'https://script.google.com/macros/s/AKfycbylX6DqGNvPEUS-EGjzIuExTjCpfHR4ZXo2rLBIgY43ZXyuCSiDD4R9o08OfrMypQfQ/exec';
-  var TEXT_VERSION = 'W1-draft';
+  var TEXT_VERSION = 'W1';
   var t = new URLSearchParams(location.search).get('t') || '';
   var msg = document.getElementById('msg');
   function set(id, v) { document.getElementById(id).textContent = v || ''; }
