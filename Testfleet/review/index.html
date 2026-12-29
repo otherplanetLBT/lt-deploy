@@ -15,9 +15,10 @@
   .rv-tabs button { background: transparent; color: var(--text-mid); border: 1px solid var(--border-mid); font-family: var(--mono); font-size: 0.8rem; padding: 0.6rem 0.9rem; min-height: 44px; cursor: pointer; }
   .rv-tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--white); }
   .rv-note { font-size: 0.78rem; line-height: 1.6; color: var(--text-dim); margin-bottom: 1.5rem; }
-  .rv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; min-height: 44px; margin-bottom: 1rem; font-size: 0.82rem; color: var(--white); }
-  .rv-bar.bad { color: #ff8a8a; }
-  .rv-list { display: grid; gap: 1.25rem; }
+  .rv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.7rem 0.9rem; font-size: 0.82rem; color: var(--white); background: var(--surface-2); border: 1px solid var(--accent); position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem); z-index: 50; }
+  .rv-bar:empty { display: none; }
+  .rv-bar.bad { color: #ff8a8a; border-color: #ff8a8a; }
+  .rv-list { display: grid; gap: 1.25rem; padding-bottom: 5rem; }
   .rv-card { background: var(--surface); border: 1px solid var(--border-mid); padding: 1.3rem 1.3rem 1.4rem; overflow-wrap: anywhere; }
   .rv-card h2 { font-family: var(--display); font-size: 1rem; line-height: 1.4; color: var(--white); }
   .rv-meta { font-size: 0.78rem; line-height: 1.7; color: var(--text-mid); margin-top: 0.3rem; }
@@ -30,11 +31,17 @@
   .rv-card[aria-busy="true"] { opacity: 0.5; pointer-events: none; }
   #gbtn { display: flex; justify-content: center; min-height: 44px; }
   @media (max-width: 640px) { .rv-card dl { grid-template-columns: 1fr; gap: 0.15rem; } .rv-card dd { margin-bottom: 0.7rem; } .rv-act .btn { flex: 1 1 100%; } }
+  .rv-act .btn { overflow-wrap: anywhere; }
+  .rv-card textarea { display: block; width: 100%; margin: 0.7rem 0 0.9rem; padding: 0.75rem; background: rgba(255,255,255,0.03); color: var(--text); border: 1px solid var(--border-mid); font-family: inherit; font-size: 1rem; line-height: 1.6; resize: vertical; }
+  .rv-card textarea:focus { outline: none; border-color: var(--accent); }
+  .rv-card label { font-size: 0.84rem; color: var(--white); }
+  .rv-text { font-size: 0.88rem; line-height: 1.7; color: var(--text); white-space: pre-line; margin: 0.5rem 0 1rem; }
+  .rv-card.off .rv-text { color: var(--text-dim); }
 </style>
 </head>
 <body>
 
-<!-- The operator's review page (AT Mini Test Fleet D-074). Private: this file holds no applicant data.
+<!-- The operator's review page (AT Mini Test Fleet D-074; build updates D-080). Private: this file holds no applicant data.
      Google sign-in gives an ID token; every request sends it to Program/portal/Code.gs, which checks it and
      refuses everyone not in its REVIEW_EMAILS. The token is kept in memory only.
      Not linked from anywhere. Every value is written with textContent: nothing from the Sheet becomes HTML.
@@ -48,7 +55,7 @@
 <canvas class="starfield" aria-hidden="true"></canvas>
 
 <main class="page">
-  <h1 class="headline">Applicants</h1>
+  <h1 class="headline" id="title">Applicants</h1>
 
   <section id="v-sign" class="portal-msg">
     <p class="sub" id="sign-msg">Loading…</p>
@@ -57,7 +64,7 @@
 
   <section id="v-list" class="rv" hidden>
     <div class="rv-tabs" id="tabs" role="group" aria-label="Show"></div>
-    <p class="rv-note">A decision shows on the applicant's own page right away. It doesn't send an email: that part is still yours.</p>
+    <p class="rv-note" id="note"></p>
     <div class="rv-bar" id="bar" role="status" aria-live="polite"></div>
     <div class="rv-list" id="list"></div>
   </section>
@@ -71,6 +78,9 @@
   var API = 'https://script.google.com/macros/s/AKfycbylX6DqGNvPEUS-EGjzIuExTjCpfHR4ZXo2rLBIgY43ZXyuCSiDD4R9o08OfrMypQfQ/exec';
   var TABS = [['todo', 'To decide'], ['waitlist', 'Waitlist'], ['in', 'Accepted'], ['no', 'Declined']];
   var EMPTY = { todo: 'Nobody is waiting for a decision.', waitlist: 'The waitlist is empty.', in: 'Nobody accepted yet.', no: 'Nobody declined.' };
+  var NOTE = 'A decision shows on the applicant\'s own page right away. It doesn\'t send an email: that part is still yours.';
+  var UPD_NOTE = 'The same notes on every portal, except declined and duplicate applications. The newest five that aren\'t hidden show. No email is sent.';
+  var updates = null, draft = '', editing = 0, editText = '';   // updates: null until the script sends them
   var cred = '', people = [], tab = 'todo', clientId = '';
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
@@ -102,7 +112,7 @@
     post({ op: 'review' }).then(function (d) {
       if (d.error === 'signin') return signIn('That Google account can\'t open this page. Try another.');
       if (d.error || !d.applicants) return signIn('Something went wrong: ' + (d.error || 'no list came back') + '. Sign in to try again.');
-      people = d.applicants; $('v-sign').hidden = true; $('v-list').hidden = false; say(''); draw();
+      people = d.applicants; updates = Array.isArray(d.updates) ? d.updates : null; editing = 0; $('v-sign').hidden = true; $('v-list').hidden = false; say(''); draw();
     }).catch(function () { signIn('Couldn\'t reach the Sheet. Sign in to try again.'); });
   }
 
@@ -150,11 +160,59 @@
     var row = el('div', 'rv-act');
     if (p.status === 'yes' && !p.sent) button(row, 'I sent the yes email', 'btn-primary', function () {
       act(c, p, { op: 'sent' }, function () { say('Marked sent. ' + p.name + '\'s wheels and place are held.'); }); });
-    if (t !== 'in') button(row, 'Accept', 'btn-primary', function () { decide(c, p, 'yes'); });
-    if (t !== 'waitlist') button(row, 'Waitlist', 'btn-secondary', function () { decide(c, p, 'waitlist'); });
-    if (t !== 'no') button(row, 'Decline', 'btn-secondary', function () { decide(c, p, 'no'); });
+    var who = p.name.length > 24 ? p.name.slice(0, 23) + '…' : (p.name || p.id);   // on the buttons: a card's buttons sit right above the next person's name
+    if (t !== 'in') button(row, 'Accept ' + who, 'btn-primary', function () { decide(c, p, 'yes'); });
+    if (t !== 'waitlist') button(row, 'Waitlist ' + who, 'btn-secondary', function () { decide(c, p, 'waitlist'); });
+    if (t !== 'no') button(row, 'Decline ' + who, 'btn-secondary', function () { decide(c, p, 'no'); });
     c.appendChild(row);
     return c;
+  }
+
+  // ---- build updates (D-080): the Sheet's `updates` tab ----
+  function saveUpdate(card, body, done) {
+    card.setAttribute('aria-busy', 'true');
+    post(body).then(function (d) {
+      if (d.error === 'signin') return signIn('Your sign-in ran out. Sign in again; your last click wasn\'t saved.');
+      if (d.error || !d.updates) { card.removeAttribute('aria-busy'); return say(d.error || 'Nothing came back. Reload to see where it stands.', true); }
+      updates = d.updates; done(); draw();
+    }).catch(function () { card.removeAttribute('aria-busy'); say('Couldn\'t tell if that saved. Reload to see where it stands.', true); });
+  }
+
+  function box(card, id, label, value, onInput) {
+    var l = el('label', '', label); l.htmlFor = id; card.appendChild(l);
+    var t = el('textarea'); t.id = id; t.rows = 3; t.maxLength = 1000; t.value = value;
+    t.addEventListener('input', function () { onInput(t.value); }); card.appendChild(t);
+  }
+
+  function setHidden(card, u, hide) {
+    saveUpdate(card, { op: 'update_hide', row: u.row, was: u.text, hide: hide }, function () { say(hide ? 'Hidden from the portals.' : 'Showing again.'); });
+  }
+
+  function updateCard(u) {
+    var c = el('article', 'rv-card' + (u.live ? '' : ' off')), row = el('div', 'rv-act');
+    c.appendChild(el('p', 'rv-meta', [u.date, u.live ? 'on the portals' : u.hidden ? 'hidden' : 'older than the newest five'].filter(Boolean).join(' · ')));
+    if (editing === u.row) {
+      box(c, 'upd-edit', 'Edit this update', editText, function (v) { editText = v; });
+      button(row, 'Save', 'btn-primary', function () {
+        saveUpdate(c, { op: 'update_save', row: u.row, was: u.text, text: editText }, function () { editing = 0; say('Saved.'); }); });
+      button(row, 'Cancel', 'btn-secondary', function () { editing = 0; draw(); });
+    } else {
+      c.appendChild(el('p', 'rv-text', u.text));
+      button(row, 'Edit', 'btn-secondary', function () { editing = u.row; editText = u.text; draw(); $('upd-edit').focus(); });
+      if (u.hidden) button(row, 'Show again', 'btn-secondary', function () { setHidden(c, u, false); });
+      else button(row, 'Hide', 'btn-secondary', function () { setHidden(c, u, true); });
+    }
+    c.appendChild(row); return c;
+  }
+
+  function drawUpdates(list) {
+    if (!updates) { list.appendChild(el('p', 'rv-note', 'The script on the Sheet needs its new version before updates work here.')); return; }
+    var c = el('article', 'rv-card'), row = el('div', 'rv-act');
+    box(c, 'upd-new', 'New update', draft, function (v) { draft = v; });
+    button(row, 'Post to the portals', 'btn-primary', function () {
+      saveUpdate(c, { op: 'update_save', row: 0, text: draft }, function () { draft = ''; say('Posted. It\'s on the portals now.'); }); });
+    c.appendChild(row); list.appendChild(c);
+    updates.forEach(function (u) { list.appendChild(updateCard(u)); });
   }
 
   function draw() {
@@ -164,6 +222,11 @@
       var b = el('button', '', t[1] + ' (' + n + ')'); b.type = 'button'; b.setAttribute('aria-pressed', String(tab === t[0]));
       b.onclick = function () { tab = t[0]; draw(); }; tabs.appendChild(b);
     });
+    var ub = el('button', '', 'Build updates'); ub.type = 'button'; ub.setAttribute('aria-pressed', String(tab === 'updates'));
+    ub.onclick = function () { tab = 'updates'; draw(); }; tabs.appendChild(ub);
+    $('title').textContent = tab === 'updates' ? 'Build updates' : 'Applicants';
+    $('note').textContent = tab === 'updates' ? UPD_NOTE : NOTE;
+    if (tab === 'updates') return drawUpdates(list);
     var shown = people.filter(function (p) { return tabOf(p) === tab; });
     if (tab === 'waitlist') shown.sort(function (a, b) { return Number(a.place) - Number(b.place); });
     shown.forEach(function (p) { list.appendChild(cardFor(p)); });

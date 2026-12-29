@@ -20,6 +20,7 @@
        {first, id, status (a sentence), tracking:{text,url}|null, setup|null,
         signed|null, invoice|null, questionnaire|null, buyback|null,
         buttons:[{label, url, note}], changeSetup (url)|'',
+        updates:[{date, text}] (D-079),
         checklist:[{key, label, done, note, url, external, print, upload, folder, notes}], notes (text)}  (tranche 16, D-036/D-037/D-038)
      Uploads: POST <API> text/plain JSON, chunked (Code.gs doPost).
      Every value is written with textContent: nothing from the Sheet becomes HTML. -->
@@ -72,6 +73,11 @@
       <div class="section-label">Status</div>
       <p class="status-text" data-f="status"></p>
       <p class="status-sub" id="tracking" hidden>Tracking: <a id="tracking-link" target="_blank" rel="noopener"></a><span id="tracking-text"></span></p>
+    </div>
+
+    <div class="updates" id="updates" hidden>
+      <h2 class="section-label">Build updates</h2>
+      <ul id="updates-list"></ul>
     </div>
 
     <div class="info-grid">
@@ -165,6 +171,16 @@
       link.hidden = !u; txt.hidden = !!u;
       if (u) { link.href = u; link.textContent = tr.text; } else { txt.textContent = tr.text; }
     }
+
+    var ul = document.getElementById('updates-list'); ul.textContent = '';
+    (Array.isArray(d.updates) ? d.updates : []).forEach(function (x) {
+      if (!x || !x.text) return;
+      var li = document.createElement('li');
+      if (x.date) { var dt = document.createElement('div'); dt.className = 'when'; dt.textContent = x.date; li.appendChild(dt); }
+      var p = document.createElement('p'); p.textContent = x.text; li.appendChild(p);
+      ul.appendChild(li);
+    });
+    document.getElementById('updates').hidden = ul.children.length === 0;
 
     var list = document.getElementById('action-list');
     list.textContent = '';
