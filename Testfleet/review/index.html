@@ -41,7 +41,8 @@
 
 <!-- The operator's review page (AT Mini Test Fleet D-074; build status D-085). Private: this file holds no applicant data.
      Google sign-in gives an ID token; every request sends it to Program/portal/Code.gs, which checks it and
-     refuses everyone not in its REVIEW_EMAILS. The token is kept in memory only.
+     refuses everyone not in its REVIEW_EMAILS. That gets this browser a pass from the script, good for 30 days
+     from the last visit and kept in its storage, so Google is asked once (D-086). Sign out forgets it.
      Not linked from anywhere. Every value is written with textContent: nothing from the Sheet becomes HTML.
      No "no-referrer" meta here: Google sign-in needs the page's origin. -->
 
@@ -65,6 +66,7 @@
     <p class="rv-note" id="note"></p>
     <div class="rv-bar" id="bar" role="status" aria-live="polite"></div>
     <div class="rv-list" id="list"></div>
+    <p class="rv-note"><button class="btn btn-secondary btn-small" id="signout" type="button">Sign out</button></p>
   </section>
 </main>
 
@@ -90,6 +92,11 @@
     return 'in';
   }
 
+  // The pass. Storage can be off (private windows): then it's a sign-in per visit.
+  var PASS = 'tf_review_pass';
+  function passGet() { try { return localStorage.getItem(PASS) || ''; } catch (e) { return ''; } }
+  function passSet(v) { try { if (v) localStorage.setItem(PASS, v); else localStorage.removeItem(PASS); } catch (e) { /* not kept */ } }
+
   function post(body) {
     body.cred = cred;
     return fetch(API, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
@@ -97,21 +104,32 @@
   }
 
   function signIn(msg) {
+    passSet('');
+    if (!clientId) {
+      $('v-list').hidden = true; $('v-sign').hidden = false; $('gbtn').textContent = ''; $('sign-msg').textContent = 'Loading…';
+      fetch(API + '?view=review_config', { cache: 'no-store', credentials: 'omit' }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d.client_id) { $('sign-msg').textContent = 'Sign-in isn\'t set up yet: the script needs REVIEW_CLIENT_ID.'; return; }
+        clientId = d.client_id; signIn(msg);
+      }).catch(function () { $('sign-msg').textContent = 'Couldn\'t reach the Sheet. Reload to try again.'; });
+      return;
+    }
     cred = ''; people = []; $('list').textContent = '';
     $('v-list').hidden = true; $('v-sign').hidden = false; $('sign-msg').textContent = msg;
     if (!window.google || !google.accounts) { $('sign-msg').textContent = 'Google sign-in didn\'t load. Check your connection or ad blocker, then reload.'; return; }
-    google.accounts.id.initialize({ client_id: clientId, callback: function (r) { cred = r.credential; load(); } });
+    google.accounts.id.initialize({ client_id: clientId, callback: function (r) { cred = r.credential; load(false); } });
     $('gbtn').textContent = '';
     google.accounts.id.renderButton($('gbtn'), { theme: 'filled_black', size: 'large', text: 'signin_with' });
   }
 
-  function load() {
+  // saved: with the browser's pass, not a fresh Google sign-in. Only a refusal drops the pass; a bad connection doesn't.
+  function load(saved) {
     $('v-sign').hidden = false; $('gbtn').textContent = ''; $('sign-msg').textContent = 'Loading applicants…';
     post({ op: 'review' }).then(function (d) {
-      if (d.error === 'signin') return signIn('That Google account can\'t open this page. Try another.');
-      if (d.error || !d.applicants) return signIn('Something went wrong: ' + (d.error || 'no list came back') + '. Sign in to try again.');
+      if (d.error === 'signin') return signIn(saved ? 'Sign in with your Google account to see applicants.' : 'That Google account can\'t open this page. Try another.');
+      if (d.error || !d.applicants) { $('sign-msg').textContent = 'Something went wrong: ' + (d.error || 'no list came back') + '. Reload to try again.'; return; }
+      if (d.pass) { cred = d.pass; passSet(d.pass); }
       people = d.applicants; if (!build || draft === build.text) draft = (d.build || {}).text || ''; build = d.build || null; $('v-sign').hidden = true; $('v-list').hidden = false; say(''); draw();
-    }).catch(function () { signIn('Couldn\'t reach the Sheet. Sign in to try again.'); });
+    }).catch(function () { $('sign-msg').textContent = 'Couldn\'t reach the Sheet. Reload to try again.'; });
   }
 
   function say(text, bad, undo) {
@@ -203,11 +221,11 @@
     if (!shown.length) list.appendChild(el('p', 'rv-note', EMPTY[tab]));
   }
 
+  $('signout').onclick = function () { build = null; draft = ''; signIn('Signed out of this page on this browser.'); };
+
   window.addEventListener('load', function () {
-    fetch(API + '?view=review_config', { cache: 'no-store', credentials: 'omit' }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!d.client_id) { $('sign-msg').textContent = 'Sign-in isn\'t set up yet: the script needs REVIEW_CLIENT_ID.'; return; }
-      clientId = d.client_id; signIn('Sign in with your Google account to see applicants.');
-    }).catch(function () { $('sign-msg').textContent = 'Couldn\'t reach the Sheet. Reload to try again.'; });
+    cred = passGet();
+    if (cred) load(true); else signIn('Sign in with your Google account to see applicants.');
   });
 })();
 </script>
