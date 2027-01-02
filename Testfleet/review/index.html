@@ -76,8 +76,8 @@
   'use strict';
   // The same Apps Script web app as /portal/index.html. Change both together.
   var API = 'https://script.google.com/macros/s/AKfycbylX6DqGNvPEUS-EGjzIuExTjCpfHR4ZXo2rLBIgY43ZXyuCSiDD4R9o08OfrMypQfQ/exec';
-  var TABS = [['todo', 'To decide'], ['waitlist', 'Waitlist'], ['in', 'Accepted'], ['no', 'Declined']];
-  var EMPTY = { todo: 'Nobody is waiting for a decision.', waitlist: 'The waitlist is empty.', in: 'Nobody accepted yet.', no: 'Nobody declined.' };
+  var TABS = [['todo', 'To decide'], ['waitlist', 'Waitlist'], ['in', 'Their turn'], ['no', 'Declined']];
+  var EMPTY = { todo: 'Nobody is waiting for a decision.', waitlist: 'The waitlist is empty.', in: 'Nobody is up for a board yet.', no: 'Nobody declined.' };
   var NOTE = 'A decision shows on the applicant\'s own page right away. It doesn\'t send an email: that part is still yours.';
   var BUILD_NOTE = 'One status, the same on every portal except declined and duplicate applications. Saving replaces it. Leave it empty to show nothing. No email is sent.';
   var build = null, draft = '';   // build: {date, text}, null until the script sends it
@@ -149,10 +149,12 @@
     }).catch(function () { card.removeAttribute('aria-busy'); say('Couldn\'t tell if that saved. Reload to see where it stands.', true); });
   }
 
-  function decide(card, p, to) {
-    act(card, p, { op: 'decide', to: to, from: p.status }, function (now) {
-      var word = { waitlist: 'is on the waitlist, number ' + now.place, no: 'is declined', applied: 'is back in To decide' }[now.status] || 'is accepted';
-      say(p.name + ' ' + word + '.', false, to === 'applied' ? null : function () { decide(card, now, 'applied'); });
+  // place: only on Undo, to put someone back at the waitlist number they had.
+  function decide(card, p, to, place) {
+    var was = p.status || 'applied', undo = to !== 'applied' && !place && tabOf(p) !== 'in';
+    act(card, p, { op: 'decide', to: to, from: p.status, place: place }, function (now) {
+      var word = { waitlist: 'is on the waitlist, number ' + now.place, no: 'is declined', applied: 'is back in To decide' }[now.status] || 'is up for a board. Next: send the ready email';
+      say(p.name + ' ' + word + '.', false, undo ? function () { decide(card, now, was, was === 'waitlist' ? p.place : 0); } : null);
     });
   }
 
@@ -169,16 +171,20 @@
     c.appendChild(dl);
     var t = tabOf(p);
     if (t === 'waitlist') c.appendChild(el('p', 'rv-next', 'Number ' + p.place + ' on the waitlist.'));
-    if (p.status === 'yes') c.appendChild(el('p', 'rv-next', p.sent ? 'Yes email marked sent ' + p.sent + '. Wheels held 3 days, place held 2 weeks from then.' :
-      'Next: send the yes email, then mark it sent. That starts the 3-day wheel hold and the 2-week place.'));
+    if (p.status === 'yes') c.appendChild(el('p', 'rv-next', p.sent ? 'Ready email marked sent ' + p.sent + '. Wheels held 7 days, place held 2 weeks from then.' :
+      'Next: send the ready email, then mark it sent. That starts the 7-day wheel hold and the 2-week place.'));
+    if (p.status === 'selected' && !p.signed) c.appendChild(el('p', 'rv-next', 'Next: ' + (p.setup ? '' : 'put their setup in loaner_setup on the Sheet (their page shows it), then ') + 'send the ready email.'));
+    if (p.signed) c.appendChild(el('p', 'rv-next', p.signed));
     if (p.locked) { c.appendChild(el('p', 'rv-next', p.locked)); return c; }
     if (p.status.indexOf('duplicate') === 0) return c;
     var row = el('div', 'rv-act');
-    if (p.status === 'yes' && !p.sent) button(row, 'I sent the yes email', 'btn-primary', function () {
+    if (p.status === 'yes' && !p.sent) button(row, 'I sent the ready email', 'btn-primary', function () {
       act(c, p, { op: 'sent' }, function () { say('Marked sent. ' + p.name + '\'s wheels and place are held.'); }); });
     var who = p.name.length > 24 ? p.name.slice(0, 23) + '…' : (p.name || p.id);   // on the buttons: a card's buttons sit right above the next person's name
-    if (t !== 'in') button(row, 'Accept ' + who, 'btn-primary', function () { decide(c, p, 'yes'); });
-    if (t !== 'waitlist') button(row, 'Waitlist ' + who, 'btn-secondary', function () { decide(c, p, 'waitlist'); });
+    // Every yes goes on the waitlist first (D-087); the script refuses any other way to their turn.
+    if (t === 'waitlist') button(row, 'Ready for their board: ' + who, 'btn-primary', function () { decide(c, p, 'yes'); });
+    else if (t === 'in') button(row, 'Back to the waitlist: ' + who, 'btn-secondary', function () { decide(c, p, 'waitlist'); });
+    else button(row, 'Yes, add to the waitlist: ' + who, 'btn-primary', function () { decide(c, p, 'waitlist'); });
     if (t !== 'no') button(row, 'Decline ' + who, 'btn-secondary', function () { decide(c, p, 'no'); });
     c.appendChild(row);
     return c;

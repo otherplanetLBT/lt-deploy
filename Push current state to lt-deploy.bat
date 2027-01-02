@@ -5,13 +5,15 @@ REM Conversation-driven push. Update the commit message each run to match what
 REM this session is shipping; the comment below records the intended changeset.
 REM (For ad-hoc solo pushes outside a conversation, use Manual push.bat.)
 REM
-REM Shipping this run -- AT Mini Test Fleet, review page sign-in:
+REM Shipping this run -- AT Mini Test Fleet, one path for every yes:
 REM
-REM   Testfleet/review/index.html: stays signed in for 30 days on a
-REM   browser after one Google sign-in; a Sign out button. Nothing else.
+REM   Testfleet/index.html, portal, review, terms: waitlist wording,
+REM   terms T2, review buttons (waitlist first, then ready). Nothing else.
 REM
-REM Verification: rendered at 1280 and 390 px against fake services,
-REM      26 checks, no page errors.
+REM   Deploy the new Code.gs in Apps Script BEFORE running this.
+REM
+REM Verification: rendered at 1280 and 390 px on the real script,
+REM      30 checks, no page errors.
 REM ---------------------------------------------------------------------------
 REM Standing note (not per-session): the automatic glossary.db copy step was
 REM removed 2026-08-28 by operator decision -- the glossary DB doesn't change
@@ -23,7 +25,7 @@ REM ---------------------------------------------------------------------------
 
 git add -A
 git status
-git commit -m "Testfleet: review page stays signed in"
+git commit -m "Testfleet: one path for every yes, terms T2"
 git push origin main
 
 pause

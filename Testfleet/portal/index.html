@@ -17,7 +17,7 @@
      SIGNUP_DESIGN.md § The tester portal. Data: the Apps Script web app on the
      Sheet (Program/portal/Code.gs), GET <API>?t=<token>, which returns either
        {"status":"pending"} · {"status":"invalid"} · the view_() object:
-       {first, id, status (a sentence), tracking:{text,url}|null, setup|null,
+       {first, id, loaner (true|false), status (a sentence), tracking:{text,url}|null, setup|null,
         signed|null, invoice|null, questionnaire|null, buyback|null,
         buttons:[{label, url, note}], changeSetup (url)|'',
         updates:[{date, text}] (the one build status, or none: D-085),
@@ -82,7 +82,7 @@
     </div>
 
     <div class="info-grid">
-      <div class="info-item" data-show="setup"><h2>Your setup and price</h2><p data-f="setup"></p>
+      <div class="info-item" data-show="setup"><h2 id="setup-head">Your setup and price</h2><p data-f="setup"></p>
         <p id="change-setup-row" hidden><a class="btn btn-secondary btn-small" id="change-setup" href="#">Change setup</a> <span class="note">Any time until you pay.</span></p></div>
       <div class="info-item" data-show="signed"><h2>Signed</h2><p data-f="signed"></p></div>
       <div class="info-item" data-show="invoice"><h2>Invoice</h2><p data-f="invoice"></p></div>
@@ -163,6 +163,8 @@
       var v = d[el.getAttribute('data-show')];
       el.hidden = !(v !== null && v !== undefined && v !== '');
     });
+
+    document.getElementById('setup-head').textContent = d.loaner ? 'Your setup' : 'Your setup and price';
 
     var tr = d.tracking, trEl = document.getElementById('tracking');
     var link = document.getElementById('tracking-link'), txt = document.getElementById('tracking-text');
