@@ -21,7 +21,7 @@
         signed|null, invoice|null, questionnaire|null, buyback|null,
         buttons:[{label, url, note}], changeSetup (url)|'',
         updates:[{date, text}] (the one build status, or none: D-085),
-        checklist:[{key, label, done, note, url, external, print, upload, folder, notes}], notes (text)}  (tranche 16, D-036/D-037/D-038)
+        checklist:[{key, label, done, note, url, external, print, upload, notes}], notes (text)}  (tranche 16, D-036/D-037/D-038)
      Uploads: POST <API> text/plain JSON, chunked (Code.gs doPost).
      Every value is written with textContent: nothing from the Sheet becomes HTML. -->
 
@@ -121,7 +121,7 @@
     <p class="portal-foot">Questions? Email <a href="mailto:David@longboardtechnology.com">David@longboardtechnology.com</a>, or reply to any of my emails.</p>
   </section>
 
-  <footer class="footer">&copy; 2026 Longboard Technology</footer>
+  <footer class="footer">&copy; 2027 Longboard Technology</footer>
 </main>
 
 <script src="/site.js"></script>
@@ -235,11 +235,6 @@
         nb.addEventListener('click', function () { var np = document.getElementById('notes-panel'); np.hidden = false; np.scrollIntoView({ behavior: 'smooth' }); });
         body.appendChild(nb);
       }
-      var fu = safeUrl(c.folder || '');
-      if (fu) {
-        var fa = document.createElement('a'); fa.className = 'btn btn-secondary btn-small'; fa.href = fu;
-        fa.target = '_blank'; fa.rel = 'noopener'; fa.textContent = 'Open your folder'; body.appendChild(fa);
-      }
       if (c.upload) {
         var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary btn-small';
         b.textContent = 'Upload';
@@ -341,9 +336,8 @@
       if (!r.files.length) { var n = document.createElement('li'); n.textContent = 'Nothing yet.'; ul.appendChild(n); return; }
       r.files.forEach(function (f) {
         var li = document.createElement('li');
-        var a = document.createElement('a'); var u = safeUrl(f.url || '');
+        var a = document.createElement('span');   // never a Drive link: Drive shows who owns the file (D-093)
         a.textContent = f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB)';
-        if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener'; }
         li.appendChild(a);
         var x = document.createElement('button'); x.type = 'button'; x.className = 'btn btn-secondary btn-small up-rm'; x.textContent = 'Remove';
         x.addEventListener('click', function () {

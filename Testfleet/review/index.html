@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
 <title>Review — AT Mini Test Fleet</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -29,7 +30,13 @@
   .rv-act { display: flex; flex-wrap: wrap; gap: 0.6rem; }
   .rv-next { font-size: 0.8rem; line-height: 1.6; color: var(--text-mid); margin-bottom: 0.8rem; }
   .rv-card[aria-busy="true"] { opacity: 0.5; pointer-events: none; }
-  #gbtn { display: flex; justify-content: center; min-height: 44px; }
+  #signbtn { min-height: 44px; }
+  .rv-mail { border-top: 1px solid var(--border-mid); padding-top: 1rem; }
+  .rv-mail h3 { font-family: var(--display); font-size: 0.85rem; color: var(--white); margin-bottom: 0.6rem; }
+  .rv-card input[type=text] { display: block; width: 100%; margin: 0.5rem 0 0.9rem; padding: 0.7rem 0.75rem; background: rgba(255,255,255,0.03); color: var(--text); border: 1px solid var(--border-mid); font-family: inherit; font-size: 1rem; }
+  .rv-card input[type=text]:focus { outline: none; border-color: var(--accent); }
+  .rv-why { font-size: 0.8rem; line-height: 1.6; color: #ffb86b; min-height: 1.6em; margin-bottom: 0.6rem; }
+  .rv-act .btn[disabled] { opacity: 0.4; cursor: not-allowed; }
   @media (max-width: 640px) { .rv-card dl { grid-template-columns: 1fr; gap: 0.15rem; } .rv-card dd { margin-bottom: 0.7rem; } .rv-act .btn { flex: 1 1 100%; } }
   .rv-act .btn { overflow-wrap: anywhere; }
   .rv-card textarea { display: block; width: 100%; margin: 0.7rem 0 0.9rem; padding: 0.75rem; background: rgba(255,255,255,0.03); color: var(--text); border: 1px solid var(--border-mid); font-family: inherit; font-size: 1rem; line-height: 1.6; resize: vertical; }
@@ -40,11 +47,11 @@
 <body>
 
 <!-- The operator's review page (AT Mini Test Fleet D-074; build status D-085). Private: this file holds no applicant data.
-     Google sign-in gives an ID token; every request sends it to Program/portal/Code.gs, which checks it and
-     refuses everyone not in its REVIEW_EMAILS. That gets this browser a pass from the script, good for 30 days
-     from the last visit and kept in its storage, so Google is asked once (D-086). Sign out forgets it.
+     Signing in: the button asks Program/portal/Code.gs to email a one-time link to the operator's own address (D-094).
+     The link's code is traded for a pass, good for 30 days from the last visit and kept in this browser's storage (D-086).
+     Sign out forgets it. Every request sends the pass; the script refuses anyone without one.
      Not linked from anywhere. Every value is written with textContent: nothing from the Sheet becomes HTML.
-     No "no-referrer" meta here: Google sign-in needs the page's origin. -->
+ -->
 
 <div class="nav-accent-bar"></div>
 <nav class="site-nav">
@@ -58,7 +65,7 @@
 
   <section id="v-sign" class="portal-msg">
     <p class="sub" id="sign-msg">Loading…</p>
-    <div id="gbtn"></div>
+    <button class="btn btn-primary" id="signbtn" type="button" hidden></button>
   </section>
 
   <section id="v-list" class="rv" hidden>
@@ -78,10 +85,11 @@
   var API = 'https://script.google.com/macros/s/AKfycbylX6DqGNvPEUS-EGjzIuExTjCpfHR4ZXo2rLBIgY43ZXyuCSiDD4R9o08OfrMypQfQ/exec';
   var TABS = [['todo', 'To decide'], ['waitlist', 'Waitlist'], ['in', 'Their turn'], ['no', 'Declined']];
   var EMPTY = { todo: 'Nobody is waiting for a decision.', waitlist: 'The waitlist is empty.', in: 'Nobody is up for a board yet.', no: 'Nobody declined.' };
-  var NOTE = 'A decision shows on the applicant\'s own page right away. It doesn\'t send an email: that part is still yours.';
+  var NOTE = 'Each button shows you the email first. Sending it also saves the decision, and their own page changes right away.';
   var BUILD_NOTE = 'One status, the same on every portal except declined and duplicate applications. Saving replaces it. Leave it empty to show nothing. No email is sent.';
   var build = null, draft = '';   // build: {date, text}, null until the script sends it
-  var cred = '', people = [], tab = 'todo', clientId = '';
+  var cred = '', people = [], tab = 'todo';
+  var mail = null, kept = {};   // mail: the open email {id, kind, to, subject, text, orig}; kept: edits to ones closed without sending
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 
@@ -103,32 +111,40 @@
       .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); });
   }
 
+  function signButton(label, fn) { var b = $('signbtn'); b.hidden = false; b.disabled = false; b.textContent = label; b.onclick = function () { b.disabled = true; fn(b); }; }
+
   function signIn(msg) {
-    passSet('');
-    if (!clientId) {
-      $('v-list').hidden = true; $('v-sign').hidden = false; $('gbtn').textContent = ''; $('sign-msg').textContent = 'Loading…';
-      fetch(API + '?view=review_config', { cache: 'no-store', credentials: 'omit' }).then(function (r) { return r.json(); }).then(function (d) {
-        if (!d.client_id) { $('sign-msg').textContent = 'Sign-in isn\'t set up yet: the script needs REVIEW_CLIENT_ID.'; return; }
-        clientId = d.client_id; signIn(msg);
-      }).catch(function () { $('sign-msg').textContent = 'Couldn\'t reach the Sheet. Reload to try again.'; });
-      return;
-    }
-    cred = ''; people = []; $('list').textContent = '';
+    passSet(''); cred = ''; people = []; mail = null; $('list').textContent = '';
     $('v-list').hidden = true; $('v-sign').hidden = false; $('sign-msg').textContent = msg;
-    if (!window.google || !google.accounts) { $('sign-msg').textContent = 'Google sign-in didn\'t load. Check your connection or ad blocker, then reload.'; return; }
-    google.accounts.id.initialize({ client_id: clientId, callback: function (r) { cred = r.credential; load(false); } });
-    $('gbtn').textContent = '';
-    google.accounts.id.renderButton($('gbtn'), { theme: 'filled_black', size: 'large', text: 'signin_with' });
+    signButton('Email me a sign-in link', function (b) {
+      post({ op: 'login_mail' }).then(function (d) {
+        b.disabled = false;
+        $('sign-msg').textContent = d.sent ? 'Sent. Open the link in the email on this device. It works once, for 15 minutes.' : (d.error || 'Nothing came back. Try again.');
+        if (d.sent) b.textContent = 'Send another';
+      }).catch(function () { b.disabled = false; $('sign-msg').textContent = 'Couldn\'t reach the script. Try again.'; });
+    });
   }
 
-  // saved: with the browser's pass, not a fresh Google sign-in. Only a refusal drops the pass; a bad connection doesn't.
+  // The link only opens this page; pressing the button uses it up. Mail scanners open links, so opening alone must not.
+  function finishSignIn(k) {
+    $('v-list').hidden = true; $('v-sign').hidden = false; $('sign-msg').textContent = 'Almost there.';
+    signButton('Sign in', function (b) {
+      post({ op: 'login', k: k }).then(function (d) {
+        history.replaceState(null, '', location.pathname);
+        if (!d.pass) return signIn('That link was already used or ran out. Get a new one.');
+        cred = d.pass; passSet(d.pass); load(false);
+      }).catch(function () { b.disabled = false; $('sign-msg').textContent = 'Couldn\'t reach the script. Try again.'; });
+    });
+  }
+
+  // saved: with the browser's pass, not a fresh sign-in. Only a refusal drops the pass; a bad connection doesn't.
   function load(saved) {
-    $('v-sign').hidden = false; $('gbtn').textContent = ''; $('sign-msg').textContent = 'Loading applicants…';
+    $('v-sign').hidden = false; $('signbtn').hidden = true; $('sign-msg').textContent = 'Loading applicants…';
     post({ op: 'review' }).then(function (d) {
-      if (d.error === 'signin') return signIn(saved ? 'Sign in with your Google account to see applicants.' : 'That Google account can\'t open this page. Try another.');
+      if (d.error === 'signin') return signIn(saved ? 'Sign in to see applicants.' : 'That sign-in didn\'t work. Get a new link.');
       if (d.error || !d.applicants) { $('sign-msg').textContent = 'Something went wrong: ' + (d.error || 'no list came back') + '. Reload to try again.'; return; }
       if (d.pass) { cred = d.pass; passSet(d.pass); }
-      people = d.applicants; if (!build || draft === build.text) draft = (d.build || {}).text || ''; build = d.build || null; $('v-sign').hidden = true; $('v-list').hidden = false; say(''); draw();
+      people = d.applicants; mail = null; if (!build || draft === build.text) draft = (d.build || {}).text || ''; build = d.build || null; $('v-sign').hidden = true; $('v-list').hidden = false; say(''); draw();
     }).catch(function () { $('sign-msg').textContent = 'Couldn\'t reach the Sheet. Reload to try again.'; });
   }
 
@@ -153,9 +169,73 @@
   function decide(card, p, to, place) {
     var was = p.status || 'applied', undo = to !== 'applied' && !place && tabOf(p) !== 'in';
     act(card, p, { op: 'decide', to: to, from: p.status, place: place }, function (now) {
-      var word = { waitlist: 'is on the waitlist, number ' + now.place, no: 'is declined', applied: 'is back in To decide' }[now.status] || 'is up for a board. Next: send the ready email';
+      var word = { waitlist: 'is on the waitlist, number ' + now.place, no: 'is declined', applied: 'is back in To decide' }[now.status] || 'is up for a board. The ready email hasn\'t gone out';
       say(p.name + ' ' + word + '.', false, undo ? function () { decide(card, now, was, was === 'waitlist' ? p.place : 0); } : null);
     });
+  }
+
+  // ---- the email, written by the script from the record, editable here (D-094) ----
+  var KINDS = {
+    waitlist: { title: 'Email: you\'re on the waitlist', send: 'Send, and add to the waitlist', quiet: 'Add to the waitlist without emailing', to: 'waitlist' },
+    ready: { title: 'Email: ready for your board', send: 'Send', quiet: 'Move to Their turn without emailing', to: 'yes' },
+    no: { title: 'Email: no', send: 'Send, and decline', quiet: 'Decline without emailing', to: 'no' }
+  };
+
+  // Later emails (shipped, running late, buyback...) come from the script as p.mails: [{kind, label, title, send}]. Adding one needs no change here.
+  function moreMails(c, p) {
+    if (!p.mails || !p.mails.length || (mail && mail.id === p.id)) return;
+    var row = el('div', 'rv-act');
+    p.mails.forEach(function (m) { button(row, m.label, 'btn-secondary', function () { openMail(c, p, m.kind, m); }); });
+    c.appendChild(row);
+  }
+
+  // The same checks as the script's notReady_, so the button says why before he presses it.
+  function whyNot(m) {
+    if (/do not send/i.test(m.text)) return 'Write your part, then delete the "do not send" line.';
+    var b = m.text.match(/\[[^\]\n]*\]/);
+    if (b) return 'Fill in or remove ' + b[0] + ' first.';
+    if (!m.subject.trim() || !m.text.trim()) return 'The subject or the email is empty.';
+    var bare = function (t) { return t.replace(/\[DO NOT SEND[^\]]*\]/, '').replace(/\s+/g, ' ').trim(); };
+    if (m.kind === 'no' && bare(m.text) === bare(m.orig)) return 'Write your own part first.';
+    return '';
+  }
+
+  function openMail(card, p, kind, more) {
+    var key = p.id + kind;
+    if (kept[key]) { mail = kept[key]; return draw(); }
+    card.setAttribute('aria-busy', 'true');
+    post({ op: 'draft', id: p.id, kind: kind }).then(function (d) {
+      if (d.error === 'signin') return signIn('Your sign-in ran out. Sign in again.');
+      card.removeAttribute('aria-busy');
+      if (!d.draft) return say(d.error || 'Nothing came back. Try again.', true);
+      mail = kept[key] = { id: p.id, kind: kind, to: d.draft.to, subject: d.draft.subject, text: d.draft.text, orig: d.draft.text, more: more };
+      say(''); draw();
+    }).catch(function () { card.removeAttribute('aria-busy'); say('Couldn\'t load the email. Try again.', true); });
+  }
+
+  function mailPanel(card, p) {
+    var k = KINDS[mail.kind] || mail.more, m = mail, box = el('div', 'rv-mail'), why = el('p', 'rv-why'), row = el('div', 'rv-act'), late = tabOf(p) === 'in';
+    box.appendChild(el('h3', '', k.title));
+    box.appendChild(el('p', 'rv-meta', 'To: ' + m.to));
+    var l1 = el('label', '', 'Subject'), s = el('input'); s.type = 'text'; s.maxLength = 200; s.id = 'mail-subject'; l1.htmlFor = s.id; s.value = m.subject;
+    var l2 = el('label', '', 'Email'), t = el('textarea'); t.id = 'mail-text'; t.rows = 16; t.maxLength = 10000; l2.htmlFor = t.id; t.value = m.text;
+    [l1, s, l2, t, why].forEach(function (e) { box.appendChild(e); });
+    why.setAttribute('role', 'status');
+    button(row, k.send, 'btn-primary', function () {
+      act(card, p, { op: 'send', kind: m.kind, from: p.status, subject: m.subject, text: m.text }, function (now) {
+        delete kept[p.id + m.kind]; mail = null;
+        say('Emailed ' + m.to + '.' + (m.more ? '' : ' ' + p.name + ' ' + ({ waitlist: 'is on the waitlist, number ' + now.place, no: 'is declined' }[now.status] || 'is up for a board') + '.'));
+      });
+    });
+    var send = row.lastChild;
+    button(row, 'Close', 'btn-secondary', function () { mail = null; draw(); });
+    if (!late && k.quiet) button(row, k.quiet, 'btn-secondary', function () { mail = null; decide(card, p, k.to); });
+    function check() { m.subject = s.value; m.text = t.value; var w = whyNot(m); why.textContent = w; send.disabled = !!w; fit(); }
+    function fit() { if (t.isConnected) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 4) + 'px'; } }   // the whole email shows, nothing below an inner scroll
+    requestAnimationFrame(fit);
+    s.addEventListener('input', check); t.addEventListener('input', check); check();
+    box.appendChild(row);
+    return box;
   }
 
   function button(row, label, cls, fn) { var b = el('button', 'btn btn-small ' + cls, label); b.type = 'button'; b.onclick = fn; row.appendChild(b); }
@@ -171,21 +251,24 @@
     c.appendChild(dl);
     var t = tabOf(p);
     if (t === 'waitlist') c.appendChild(el('p', 'rv-next', 'Number ' + p.place + ' on the waitlist.'));
-    if (p.status === 'yes') c.appendChild(el('p', 'rv-next', p.sent ? 'Ready email marked sent ' + p.sent + '. Wheels held 7 days, place held 2 weeks from then.' :
-      'Next: send the ready email, then mark it sent. That starts the 7-day wheel hold and the 2-week place.'));
-    if (p.status === 'selected' && !p.signed) c.appendChild(el('p', 'rv-next', 'Next: ' + (p.setup ? '' : 'put their setup in loaner_setup on the Sheet (their page shows it), then ') + 'send the ready email.'));
+    var turn = p.status === 'yes' || p.status === 'selected';
+    if (turn && p.sent) c.appendChild(el('p', 'rv-next', 'Ready email sent ' + p.sent + '.' + (p.loaner ? '' : ' Wheels held 7 days, place held 2 weeks from then.')));
+    if (turn && !p.sent && !p.signed) c.appendChild(el('p', 'rv-next', 'The ready email hasn\'t gone out yet.' + (p.loaner ? '' : ' Sending it starts the 7-day wheel hold and the 2-week place.')));
+    if (p.loaner && !p.setup && (turn || t === 'waitlist')) c.appendChild(el('p', 'rv-next', 'No setup yet: put it in loaner_setup on the Sheet before the ready email. Their page shows it.'));
     if (p.signed) c.appendChild(el('p', 'rv-next', p.signed));
+    if (mail && mail.id === p.id && mail.more) { c.appendChild(mailPanel(c, p)); return c; }
+    moreMails(c, p);
     if (p.locked) { c.appendChild(el('p', 'rv-next', p.locked)); return c; }
     if (p.status.indexOf('duplicate') === 0) return c;
+    if (mail && mail.id === p.id) { c.appendChild(mailPanel(c, p)); return c; }
     var row = el('div', 'rv-act');
-    if (p.status === 'yes' && !p.sent) button(row, 'I sent the ready email', 'btn-primary', function () {
-      act(c, p, { op: 'sent' }, function () { say('Marked sent. ' + p.name + '\'s wheels and place are held.'); }); });
     var who = p.name.length > 24 ? p.name.slice(0, 23) + '…' : (p.name || p.id);   // on the buttons: a card's buttons sit right above the next person's name
     // Every yes goes on the waitlist first (D-087); the script refuses any other way to their turn.
-    if (t === 'waitlist') button(row, 'Ready for their board: ' + who, 'btn-primary', function () { decide(c, p, 'yes'); });
-    else if (t === 'in') button(row, 'Back to the waitlist: ' + who, 'btn-secondary', function () { decide(c, p, 'waitlist'); });
-    else button(row, 'Yes, add to the waitlist: ' + who, 'btn-primary', function () { decide(c, p, 'waitlist'); });
-    if (t !== 'no') button(row, 'Decline ' + who, 'btn-secondary', function () { decide(c, p, 'no'); });
+    if (t === 'waitlist') button(row, 'Ready for their board: ' + who, 'btn-primary', function () { openMail(c, p, 'ready'); });
+    else if (t === 'in' && !p.sent) button(row, 'Write the ready email: ' + who, 'btn-primary', function () { openMail(c, p, 'ready'); });
+    if (t === 'in') button(row, 'Back to the waitlist: ' + who, 'btn-secondary', function () { decide(c, p, 'waitlist'); });
+    if (t === 'todo' || t === 'no') button(row, 'Yes, add to the waitlist: ' + who, 'btn-primary', function () { openMail(c, p, 'waitlist'); });
+    if (t !== 'no') button(row, 'Decline ' + who, 'btn-secondary', function () { openMail(c, p, 'no'); });
     c.appendChild(row);
     return c;
   }
@@ -214,10 +297,10 @@
     TABS.forEach(function (t) {
       var n = people.filter(function (p) { return tabOf(p) === t[0]; }).length;
       var b = el('button', '', t[1] + ' (' + n + ')'); b.type = 'button'; b.setAttribute('aria-pressed', String(tab === t[0]));
-      b.onclick = function () { tab = t[0]; draw(); }; tabs.appendChild(b);
+      b.onclick = function () { tab = t[0]; mail = null; draw(); }; tabs.appendChild(b);
     });
     var ub = el('button', '', 'Build status'); ub.type = 'button'; ub.setAttribute('aria-pressed', String(tab === 'build'));
-    ub.onclick = function () { tab = 'build'; draw(); }; tabs.appendChild(ub);
+    ub.onclick = function () { tab = 'build'; mail = null; draw(); }; tabs.appendChild(ub);
     $('title').textContent = tab === 'build' ? 'Build status' : 'Applicants';
     $('note').textContent = tab === 'build' ? BUILD_NOTE : NOTE;
     if (tab === 'build') return drawBuild(list);
@@ -229,12 +312,10 @@
 
   $('signout').onclick = function () { build = null; draft = ''; signIn('Signed out of this page on this browser.'); };
 
-  window.addEventListener('load', function () {
-    cred = passGet();
-    if (cred) load(true); else signIn('Sign in with your Google account to see applicants.');
-  });
+  var k = (location.hash.match(/^#k=([0-9a-f]{64})$/) || [])[1];
+  cred = passGet();
+  if (k) finishSignIn(k); else if (cred) load(true); else signIn('Sign in to see applicants.');
 })();
 </script>
-<script src="https://accounts.google.com/gsi/client" async></script>
 </body>
 </html>

@@ -5,15 +5,17 @@ REM Conversation-driven push. Update the commit message each run to match what
 REM this session is shipping; the comment below records the intended changeset.
 REM (For ad-hoc solo pushes outside a conversation, use Manual push.bat.)
 REM
-REM Shipping this run -- AT Mini Test Fleet, one path for every yes:
+REM Shipping this run -- AT Mini Test Fleet, emails sent from the review page:
 REM
-REM   Testfleet/index.html, portal, review, terms: waitlist wording,
-REM   terms T2, review buttons (waitlist first, then ready). Nothing else.
+REM   Testfleet/review: write and send emails, sign-in by emailed link.
+REM   Testfleet/portal: no Drive links.
+REM   Testfleet home and apply: link preview (share.jpg). Footers say 2027.
+REM   Nothing else. The main site (Landing) is NOT in this push.
 REM
-REM   Deploy the new Code.gs in Apps Script BEFORE running this.
+REM   The new Code.gs is already deployed (version 27).
 REM
 REM Verification: rendered at 1280 and 390 px on the real script,
-REM      30 checks, no page errors.
+REM      42 checks, no page errors.
 REM ---------------------------------------------------------------------------
 REM Standing note (not per-session): the automatic glossary.db copy step was
 REM removed 2026-08-28 by operator decision -- the glossary DB doesn't change
@@ -25,7 +27,7 @@ REM ---------------------------------------------------------------------------
 
 git add -A
 git status
-git commit -m "Testfleet: one path for every yes, terms T2"
+git commit -m "Testfleet: emails from the review page, no Drive links, link preview"
 git push origin main
 
 pause
