@@ -83,7 +83,7 @@
 
     <div class="info-grid">
       <div class="info-item" data-show="setup"><h2 id="setup-head">Your setup and price</h2><p data-f="setup"></p>
-        <p id="change-setup-row" hidden><a class="btn btn-secondary btn-small" id="change-setup" href="#">Change setup</a> <span class="note">Any time until you pay.</span></p></div>
+        <p id="change-setup-row" hidden><a class="btn btn-secondary btn-small" id="change-setup" href="#">Change setup</a> <span class="note" id="change-note">Any time until you pay.</span></p></div>
       <div class="info-item" data-show="signed"><h2>Signed</h2><p data-f="signed"></p></div>
       <div class="info-item" data-show="invoice"><h2>Invoice</h2><p data-f="invoice"></p></div>
       <div class="info-item" data-show="questionnaire"><h2>Questionnaire</h2><p data-f="questionnaire"></p></div>
@@ -165,6 +165,7 @@
     });
 
     document.getElementById('setup-head').textContent = d.loaner ? 'Your setup' : 'Your setup and price';
+    document.getElementById('change-note').textContent = d.loaner ? 'Any time until you\'ve signed.' : 'Any time until you pay.';
 
     var tr = d.tracking, trEl = document.getElementById('tracking');
     var link = document.getElementById('tracking-link'), txt = document.getElementById('tracking-text');

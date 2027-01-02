@@ -252,8 +252,8 @@
     var t = tabOf(p);
     if (t === 'waitlist') c.appendChild(el('p', 'rv-next', 'Number ' + p.place + ' on the waitlist.'));
     var turn = p.status === 'yes' || p.status === 'selected';
-    if (turn && p.sent) c.appendChild(el('p', 'rv-next', 'Ready email sent ' + p.sent + '.' + (p.loaner ? '' : ' Wheels held 7 days, place held 2 weeks from then.')));
-    if (turn && !p.sent && !p.signed) c.appendChild(el('p', 'rv-next', 'The ready email hasn\'t gone out yet.' + (p.loaner ? '' : ' Sending it starts the 7-day wheel hold and the 2-week place.')));
+    if (turn && p.sent) c.appendChild(el('p', 'rv-next', 'Ready email sent ' + p.sent + '.' + (p.loaner ? '' : ' Board and wheels held 2 weeks from then.')));
+    if (turn && !p.sent && !p.signed) c.appendChild(el('p', 'rv-next', 'The ready email hasn\'t gone out yet.' + (p.loaner ? '' : ' Sending it starts the 2 weeks their board and wheels are held.')));
     if (p.loaner && !p.setup && (turn || t === 'waitlist')) c.appendChild(el('p', 'rv-next', 'No setup yet: put it in loaner_setup on the Sheet before the ready email. Their page shows it.'));
     if (p.signed) c.appendChild(el('p', 'rv-next', p.signed));
     if (mail && mail.id === p.id && mail.more) { c.appendChild(mailPanel(c, p)); return c; }

@@ -83,6 +83,7 @@
     z-index: 5;
     display: flex;
     gap: 1.25rem;
+    align-items: baseline;
     animation: fadeUp 1s 0.4s both;
   }
   .nav-link {
@@ -111,11 +112,8 @@
     /* Reset all user-agent button styling so the button reads as text. */
     background: none;
     border: none;
+    border-bottom: 1px solid transparent;
     outline: none;
-    font: inherit;
-    color: inherit;
-    letter-spacing: inherit;
-    text-transform: inherit;
     margin: 0;
     padding: 0.2rem 0;
     line-height: inherit;
@@ -425,6 +423,7 @@
 <canvas id="stars"></canvas>
 
 <nav class="site-nav">
+  <a class="nav-link" href="https://testfleet.longboardtechnology.com/">Test Fleet</a>
   <div class="nav-item">
     <button class="nav-link nav-toggle" type="button" aria-haspopup="true" aria-expanded="false">Tools <span class="nav-caret">▾</span></button>
     <ul class="nav-dropdown" role="menu">
@@ -470,7 +469,7 @@
     Watch on YouTube
   </a>
 
-  <div class="footer">&copy; 2025 Longboard Technology</div>
+  <div class="footer">&copy; 2027 Longboard Technology</div>
 </div>
 
 <script>
